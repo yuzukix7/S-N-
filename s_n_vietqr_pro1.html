@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sổ Nợ &amp; VietQR Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            cream: '#FAF7F2',
+            card: '#FFFFFF',
+            ink: '#1F2937',
+            muted: '#6B7280',
+            line: '#E5E7EB',
+            teal: '#0F766E',
+            tealSoft: '#CCFBF1',
+            tealDark: '#115E59',
+            roseSoft: '#FFE4E6',
+            roseInk: '#BE123C',
+            amberSoft: '#FEF3C7',
+            amberInk: '#B45309'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #FAF7F2;
+      color: #1F2937;
+      overflow-x: hidden;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .modal-backdrop { background-color: rgba(17, 24, 39, 0.52); backdrop-filter: blur(2px); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.16s ease-out; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-cream text-ink antialiased">
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-30 bg-cream/95 backdrop-blur border-b border-line">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-teal text-white flex items-center justify-center font-extrabold text-sm shadow-sm shrink-0">
+          QR
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-ink truncate">Sổ Nợ &amp; VietQR Pro</h1>
+          <p id="active-group-subtitle" class="text-xs text-muted truncate">Đang tải dữ liệu...</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-card border border-line text-xs sm:text-sm">
+          <span class="text-muted font-medium">Tôi:</span>
+          <input id="header-my-name" type="text" aria-label="Tên hiển thị của bạn"
+            class="w-20 sm:w-28 bg-transparent font-semibold text-ink focus:outline-none focus:underline" />
+          <button id="btn-save-my-name" type="button" class="text-xs font-bold text-teal hover:text-tealDark px-1">Lưu</button>
+        </div>
+
+        <button id="btn-open-itemized" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-tealSoft text-tealDark border border-teal/20 text-xs sm:text-sm font-bold hover:bg-[#99F6E4] transition">
+          Tách bill theo món
+        </button>
+
+        <button id="btn-open-members" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-card border border-line text-xs sm:text-sm font-semibold text-ink hover:bg-gray-50 transition">
+          <span>Thành viên</span>
+          <span id="header-member-count" class="px-1.5 py-0.5 rounded-full bg-cream text-xs font-bold tabular-nums">0</span>
+        </button>
+
+        <button id="btn-open-backup" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-card border border-line text-xs sm:text-sm font-semibold text-ink hover:bg-gray-50 transition">
+          JSON / CSV
+        </button>
+
+        <button id="btn-open-bank" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal text-white text-xs sm:text-sm font-bold hover:bg-tealDark transition shadow-sm">
+          TK Ngân hàng
+        </button>
+      </div>
+    </div>
+
+    <!-- Group Switcher Bar -->
+    <div class="border-t border-line/80 bg-cream">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div id="group-tabs" class="flex items-center gap-1.5 shrink-0"></div>
+        <button id="btn-new-group" type="button"
+          class="shrink-0 px-3 py-1.5 rounded-xl bg-card border border-line text-xs font-bold text-ink hover:border-teal hover:text-teal transition">
+          + Nhóm mới
+        </button>
+        <label class="ml-auto shrink-0 inline-flex items-center gap-1.5 text-xs text-muted cursor-pointer select-none pl-2">
+          <input id="toggle-archived" type="checkbox" class="rounded border-gray-300 text-teal focus:ring-teal" />
+          <span>Hiện lưu trữ</span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- Bank Status Strip -->
+    <section class="rounded-2xl bg-card border border-line px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+      <div id="bank-status-ok" class="hidden flex-wrap items-center gap-2">
+        <span class="px-2 py-0.5 rounded-full bg-tealSoft text-tealDark font-bold text-xs">VietQR sẵn sàng</span>
+        <span class="text-muted">TK nhận mặc định:</span>
+        <strong id="bank-summary-text" class="text-ink tabular-nums"></strong>
+      </div>
+      <div id="bank-status-missing" class="flex flex-wrap items-center gap-2 text-amberInk">
+        <span class="px-2 py-0.5 rounded-full bg-amberSoft font-bold text-xs">Chưa cấu hình TK</span>
+        <span>Cài đặt ngân hàng để tạo VietQR chuẩn cho khoản bạn đứng ra trả.</span>
+      </div>
+      <div class="flex items-center gap-3 text-xs text-muted">
+        <span id="clock-live" class="tabular-nums font-medium"></span>
+        <button id="btn-quick-repair" type="button" class="font-semibold text-teal hover:underline">Kiểm tra dữ liệu</button>
+      </div>
+    </section>
+
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+      <div class="rounded-2xl bg-card border border-line p-4">
+        <p class="text-xs font-semibold uppercase tracking-wider text-muted">Người khác nợ bạn</p>
+        <p id="kpi-owed-to-me" class="mt-1.5 text-2xl font-extrabold text-teal tabular-nums">0 ₫</p>
+        <p class="mt-1 text-xs text-muted">Số dư dương của bạn trong nhóm</p>
+      </div>
+      <div class="rounded-2xl bg-card border border-line p-4">
+        <p class="text-xs font-semibold uppercase tracking-wider text-muted">Bạn nợ người khác</p>
+        <p id="kpi-i-owe" class="mt-1.5 text-2xl font-extrabold text-roseInk tabular-nums">0 ₫</p>
+        <p class="mt-1 text-xs text-muted">Số tiền nợ của riêng bạn</p>
+      </div>
+      <div class="rounded-2xl bg-card border border-line p-4">
+        <p class="text-xs font-semibold uppercase tracking-wider text-muted">Tổng chi nhóm</p>
+        <p id="kpi-group-total" class="mt-1.5 text-2xl font-extrabold text-ink tabular-nums">0 ₫</p>
+        <p id="kpi-expense-count" class="mt-1 text-xs text-muted">0 khoản chi</p>
+      </div>
+    </section>
+
+    <!-- Two-Column Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Left: Add / Edit Expense -->
+      <section class="lg:col-span-5 rounded-2xl bg-card border border-line p-4 sm:p-5 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="form-heading" class="text-base font-extrabold text-ink">Thêm khoản chi / nợ</h2>
+          <div class="flex items-center gap-2">
+            <button id="btn-form-itemized" type="button" class="text-xs font-bold text-teal hover:underline">Tách món</button>
+            <button id="btn-cancel-edit" type="button" class="hidden text-xs font-bold text-roseInk hover:underline">Hủy sửa</button>
+          </div>
+        </div>
+
+        <form id="expense-form" class="space-y-3">
+          <input id="exp-edit-id" type="hidden" value="" />
+
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Nội dung / tên khoản *</label>
+            <input id="exp-title" type="text" required placeholder="VD: Tiền cơm trưa, Mượn tiền xe..."
+              class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line focus:outline-none focus:border-teal" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-muted mb-1">Số tiền (VNĐ) *</label>
+              <input id="exp-amount" type="text" inputmode="numeric" required placeholder="120.000"
+                class="w-full px-3 py-2 text-sm font-bold tabular-nums rounded-xl bg-cream border border-line focus:outline-none focus:border-teal" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-muted mb-1">Người trả tiền</label>
+              <select id="exp-paid-by" class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line focus:outline-none focus:border-teal"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-muted mb-1">Danh mục</label>
+              <select id="exp-category" class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line focus:outline-none focus:border-teal">
+                <option value="Ăn uống">Ăn uống</option>
+                <option value="Trà sữa">Trà sữa</option>
+                <option value="Tiền phòng">Tiền phòng</option>
+                <option value="Di chuyển">Di chuyển</option>
+                <option value="Cho vay">Cho vay</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-muted mb-1">Hạn trả (tùy chọn)</label>
+              <input id="exp-due" type="datetime-local"
+                class="w-full px-3 py-2 text-xs rounded-xl bg-cream border border-line focus:outline-none focus:border-teal" />
+            </div>
+          </div>
+
+          <!-- Split Modes -->
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1.5">Cách chia</label>
+            <div class="grid grid-cols-5 gap-1 bg-cream p-1 rounded-xl border border-line text-xs font-semibold">
+              <button type="button" data-split="equal" class="split-btn py-1.5 rounded-lg bg-teal text-white">Đều</button>
+              <button type="button" data-split="exact" class="split-btn py-1.5 rounded-lg text-muted hover:text-ink">Số tiền</button>
+              <button type="button" data-split="percent" class="split-btn py-1.5 rounded-lg text-muted hover:text-ink">%</button>
+              <button type="button" data-split="shares" class="split-btn py-1.5 rounded-lg text-muted hover:text-ink">Tỷ lệ</button>
+              <button type="button" data-split="direct" class="split-btn py-1.5 rounded-lg text-muted hover:text-ink">1-1</button>
+            </div>
+          </div>
+
+          <div id="split-participants" class="rounded-xl bg-cream border border-line p-3 space-y-2 max-h-60 overflow-y-auto"></div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="text-xs font-semibold text-muted">Ghi chú chuyển khoản (VietQR memo)</label>
+              <span class="text-[11px] text-muted">Tự bỏ dấu</span>
+            </div>
+            <input id="exp-memo" type="text" maxlength="50" placeholder="VD: Quynh tra tien com"
+              class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line focus:outline-none focus:border-teal" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Ghi chú thêm / chứng từ</label>
+            <input id="exp-notes" type="text" placeholder="Mã GD, link bill, ghi chú..."
+              class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line focus:outline-none focus:border-teal" />
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-teal text-white text-sm font-bold hover:bg-tealDark transition shadow-sm">
+            Lưu khoản chi (kèm giờ chính xác)
+          </button>
+        </form>
+      </section>
+
+      <!-- Right: Balances, Settlement & Activity Feed -->
+      <section class="lg:col-span-7 space-y-4">
+        <!-- Optimized Balances & Simplify Debts -->
+        <div class="rounded-2xl bg-card border border-line p-4 sm:p-5 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-ink">Số dư &amp; Thanh toán gợi ý</h2>
+              <p class="text-xs text-muted">Bấm "VietQR" để mở mã quét đúng người nhận &amp; ghi chú CK.</p>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer select-none">
+              <input id="toggle-simplify" type="checkbox" checked class="rounded border-gray-300 text-teal focus:ring-teal" />
+              <span>Tối giản nợ</span>
+            </label>
+          </div>
+
+          <div id="member-balances" class="flex flex-wrap gap-2"></div>
+          <div id="settlement-suggestions" class="space-y-2 pt-1"></div>
+        </div>
+
+        <!-- Activity Log & Filters -->
+        <div class="rounded-2xl bg-card border border-line p-4 sm:p-5 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1 bg-cream p-1 rounded-xl border border-line text-xs font-semibold">
+              <button type="button" data-feed="all" class="feed-tab px-3 py-1.5 rounded-lg bg-ink text-white">Tất cả</button>
+              <button type="button" data-feed="open" class="feed-tab px-3 py-1.5 rounded-lg text-muted hover:text-ink">Còn nợ</button>
+              <button type="button" data-feed="settled" class="feed-tab px-3 py-1.5 rounded-lg text-muted hover:text-ink">Đã xong</button>
+            </div>
+            <span id="feed-count" class="text-xs font-medium text-muted tabular-nums">0 mục</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="filter-search" type="search" placeholder="Tìm tên khoản, ghi chú..."
+              class="px-3 py-1.5 text-xs rounded-xl bg-cream border border-line focus:outline-none focus:border-teal" />
+            <select id="filter-member" class="px-3 py-1.5 text-xs rounded-xl bg-cream border border-line focus:outline-none focus:border-teal">
+              <option value="">Mọi thành viên</option>
+            </select>
+            <select id="filter-category" class="px-3 py-1.5 text-xs rounded-xl bg-cream border border-line focus:outline-none focus:border-teal">
+              <option value="">Mọi danh mục</option>
+              <option value="Ăn uống">Ăn uống</option>
+              <option value="Trà sữa">Trà sữa</option>
+              <option value="Tiền phòng">Tiền phòng</option>
+              <option value="Di chuyển">Di chuyển</option>
+              <option value="Cho vay">Cho vay</option>
+              <option value="Khác">Khác</option>
+            </select>
+          </div>
+
+          <div id="activity-list" class="space-y-2.5"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toast-box" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <!-- Modal: Bank Settings -->
+  <div id="modal-bank" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-md rounded-2xl bg-card border border-line shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
+        <h3 class="text-base font-extrabold">Cài đặt TK Ngân hàng (VietQR)</h3>
+        <button type="button" onclick="closeModal('modal-bank')" class="text-muted hover:text-ink text-lg leading-none">✕</button>
+      </div>
+      <form id="bank-form" class="p-5 space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Tên hiển thị của bạn</label>
+          <input id="bank-my-name" type="text" required class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Ngân hàng</label>
+          <select id="bank-code" required class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Số tài khoản</label>
+          <input id="bank-account-no" type="text" required placeholder="0123456789" class="w-full px-3 py-2 text-sm tabular-nums rounded-xl bg-cream border border-line" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Tên chủ tài khoản (không dấu)</label>
+          <input id="bank-account-name" type="text" required placeholder="NGUYEN VAN A" class="w-full px-3 py-2 text-sm uppercase rounded-xl bg-cream border border-line" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Mẫu VietQR</label>
+          <select id="bank-template" class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line">
+            <option value="compact2">compact2 (QR + Thông tin)</option>
+            <option value="qr_only">qr_only (Chỉ QR)</option>
+            <option value="compact">compact (Gọn)</option>
+            <option value="print">print (Đầy đủ)</option>
+          </select>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-bank')" class="flex-1 py-2 rounded-xl bg-cream border border-line text-sm font-semibold">Hủy</button>
+          <button type="submit" class="flex-1 py-2 rounded-xl bg-teal text-white text-sm font-bold">Lưu cấu hình</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Members & Direct Inline Edit -->
+  <div id="modal-members" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-xl rounded-2xl bg-card border border-line shadow-2xl overflow-hidden fade-in max-h-[90vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">Thành viên &amp; TK nhận tiền</h3>
+          <p id="members-group-label" class="text-xs text-muted"></p>
+        </div>
+        <button type="button" onclick="closeModal('modal-members')" class="text-muted hover:text-ink text-lg leading-none">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <form id="add-member-form" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <input id="new-member-name" type="text" required placeholder="Tên thành viên" class="sm:col-span-2 px-3 py-2 text-sm rounded-xl bg-cream border border-line" />
+          <select id="new-member-bank" class="px-2.5 py-2 text-xs rounded-xl bg-cream border border-line"></select>
+          <button type="submit" class="px-3 py-2 rounded-xl bg-teal text-white text-sm font-bold">+ Thêm</button>
+        </form>
+        <div id="members-list" class="space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Group Create / Rename / Archive -->
+  <div id="modal-group" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-sm rounded-2xl bg-card border border-line shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
+        <h3 id="group-modal-title" class="text-base font-extrabold">Nhóm mới</h3>
+        <button type="button" onclick="closeModal('modal-group')" class="text-muted hover:text-ink text-lg leading-none">✕</button>
+      </div>
+      <form id="group-form" class="p-5 space-y-3">
+        <input id="group-edit-id" type="hidden" value="" />
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Tên nhóm / sự kiện</label>
+          <input id="group-name-input" type="text" required placeholder="VD: Phòng ghép, Du lịch..." class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line" />
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-2">
+          <button id="btn-archive-group" type="button" class="hidden px-3 py-2 rounded-xl bg-amberSoft text-amberInk text-xs font-bold">Lưu trữ</button>
+          <button id="btn-delete-group" type="button" class="hidden px-3 py-2 rounded-xl bg-roseSoft text-roseInk text-xs font-bold">Xóa</button>
+          <button type="button" onclick="closeModal('modal-group')" class="ml-auto px-3 py-2 rounded-xl bg-cream border border-line text-xs font-semibold">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-teal text-white text-xs font-bold">Lưu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Partial Payment (Đã trả một phần) -->
+  <div id="modal-partial" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-sm rounded-2xl bg-card border border-line shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
+        <h3 class="text-base font-extrabold">Ghi nhận đã trả một phần</h3>
+        <button type="button" onclick="closeModal('modal-partial')" class="text-muted hover:text-ink text-lg leading-none">✕</button>
+      </div>
+      <form id="partial-form" class="p-5 space-y-3">
+        <div class="rounded-xl bg-cream border border-line p-3 text-xs space-y-1">
+          <div class="flex justify-between"><span class="text-muted">Người trả:</span><strong id="partial-from"></strong></div>
+          <div class="flex justify-between"><span class="text-muted">Người nhận:</span><strong id="partial-to"></strong></div>
+          <div class="flex justify-between"><span class="text-muted">Lý do:</span><strong id="partial-reason" class="truncate max-w-[180px]"></strong></div>
+          <div class="flex justify-between"><span class="text-muted">Còn nợ:</span><strong id="partial-max" class="text-roseInk tabular-nums"></strong></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Số tiền trả lần này (VNĐ) *</label>
+          <input id="partial-amount" type="text" inputmode="numeric" required placeholder="0"
+            class="w-full px-3 py-2 text-sm font-bold tabular-nums rounded-xl bg-cream border border-line focus:outline-none focus:border-teal" />
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            <button type="button" onclick="setPartialPercent(0.25)" class="px-2 py-0.5 rounded-full bg-cream border border-line text-[11px] font-semibold hover:border-teal">25%</button>
+            <button type="button" onclick="setPartialPercent(0.5)" class="px-2 py-0.5 rounded-full bg-cream border border-line text-[11px] font-semibold hover:border-teal">50%</button>
+            <button type="button" onclick="setPartialPercent(0.75)" class="px-2 py-0.5 rounded-full bg-cream border border-line text-[11px] font-semibold hover:border-teal">75%</button>
+            <button type="button" onclick="setPartialPercent(1)" class="px-2 py-0.5 rounded-full bg-tealSoft text-tealDark border border-teal/20 text-[11px] font-bold">Trả hết</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Ghi chú CK (tự kèm lý do)</label>
+          <input id="partial-memo" type="text" maxlength="50"
+            class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line focus:outline-none focus:border-teal" />
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-partial')" class="flex-1 py-2 rounded-xl bg-cream border border-line text-sm font-semibold">Hủy</button>
+          <button type="submit" class="flex-1 py-2 rounded-xl bg-teal text-white text-sm font-bold hover:bg-tealDark">Lưu trả phần</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Itemized Bill Splitter (Chip UI + Voucher/Fee per head) -->
+  <div id="modal-itemized" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 modal-backdrop">
+    <div class="w-full max-w-3xl rounded-2xl bg-card border border-line shadow-2xl overflow-hidden fade-in max-h-[92vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
+        <div>
+          <h3 id="itemized-modal-title" class="text-base font-extrabold">Tách bill theo món</h3>
+          <p class="text-xs text-muted">Chọn người dùng từng món bằng chip. Phí ship &amp; voucher chia đều theo đầu người tham gia.</p>
+        </div>
+        <button type="button" onclick="closeModal('modal-itemized')" class="text-muted hover:text-ink text-lg leading-none">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <input id="item-edit-id" type="hidden" value="" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-muted mb-1">Tên bill / quán *</label>
+            <input id="item-title" type="text" placeholder="VD: GrabFood trưa, Lẩu nhóm..." class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Người trả tiền</label>
+            <select id="item-paid-by" class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line"></select>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-muted">Danh sách món</span>
+            <button id="btn-add-item" type="button" class="px-3 py-1.5 rounded-xl bg-cream border border-line text-xs font-bold hover:border-teal hover:text-teal">+ Thêm món</button>
+          </div>
+          <div id="item-rows" class="space-y-2.5"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Phí ship / VAT (chia đầu người)</label>
+            <input id="item-fees" type="text" inputmode="numeric" placeholder="0" class="w-full px-3 py-2 text-sm tabular-nums rounded-xl bg-cream border border-line" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Voucher giảm (chia đầu người)</label>
+            <input id="item-discount" type="text" inputmode="numeric" placeholder="0" class="w-full px-3 py-2 text-sm tabular-nums rounded-xl bg-cream border border-line" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Danh mục</label>
+            <select id="item-category" class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line">
+              <option value="Ăn uống">Ăn uống</option>
+              <option value="Trà sữa">Trà sữa</option>
+              <option value="Tiền phòng">Tiền phòng</option>
+              <option value="Di chuyển">Di chuyển</option>
+              <option value="Khác">Khác</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-cream border border-line p-3.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold">Xem trước phân bổ (theo đầu người)</span>
+            <div class="flex flex-wrap gap-3 tabular-nums text-muted">
+              <span>Món gốc: <strong id="item-subtotal" class="text-ink">0 ₫</strong></span>
+              <span>Thực trả: <strong id="item-total" class="text-teal">0 ₫</strong></span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="border-b border-line text-muted">
+                  <th class="py-1.5 pr-2">Thành viên</th>
+                  <th class="py-1.5 px-2 text-right">Món gốc</th>
+                  <th class="py-1.5 px-2 text-right">Ship / Voucher</th>
+                  <th class="py-1.5 pl-2 text-right">Phải trả</th>
+                </tr>
+              </thead>
+              <tbody id="item-preview-body" class="divide-y divide-line/60 tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-line bg-cream flex flex-wrap justify-end gap-2">
+        <button type="button" onclick="closeModal('modal-itemized')" class="px-4 py-2 rounded-xl bg-card border border-line text-xs sm:text-sm font-semibold">Hủy</button>
+        <button id="btn-save-itemized" type="button" class="px-4 py-2 rounded-xl bg-teal text-white text-xs sm:text-sm font-bold hover:bg-tealDark">Lưu thành khoản chi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Bidirectional VietQR with Enhanced Ghi chú CK -->
+  <div id="modal-qr" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-md rounded-2xl bg-card border border-line shadow-2xl overflow-hidden fade-in max-h-[92vh] flex flex-col">
+      <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
+        <h3 class="text-base font-extrabold">Thanh toán VietQR</h3>
+        <button type="button" onclick="closeModal('modal-qr')" class="text-muted hover:text-ink text-lg leading-none">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-3.5">
+        <div class="rounded-xl bg-cream border border-line p-3 text-xs space-y-1">
+          <div class="flex justify-between"><span class="text-muted">Người trả:</span><strong id="qr-from"></strong></div>
+          <div class="flex justify-between"><span class="text-muted">Người nhận:</span><strong id="qr-to"></strong></div>
+          <div class="flex justify-between"><span class="text-muted">TK nhận:</span><strong id="qr-account" class="tabular-nums"></strong></div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-muted mb-1">Số tiền (VNĐ)</label>
+            <input id="qr-amount" type="text" inputmode="numeric" class="w-full px-3 py-2 text-sm font-bold tabular-nums rounded-xl bg-cream border border-line" />
+          </div>
+
+          <div class="rounded-xl bg-cream border border-line p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="qr-memo" class="text-xs font-bold text-ink">Ghi chú CK (tự bỏ dấu)</label>
+              <span id="qr-memo-count" class="text-[11px] font-medium text-muted tabular-nums">0/50</span>
+            </div>
+            <input id="qr-memo" type="text" maxlength="50" placeholder="VD: Minh tra tien an trua"
+              class="w-full px-3 py-2 text-sm rounded-lg bg-card border border-line focus:outline-none focus:border-teal" />
+            <div id="qr-memo-presets" class="flex flex-wrap gap-1.5"></div>
+            <div class="flex items-center justify-between gap-2 text-[11px] text-muted">
+              <span class="truncate">Nội dung gửi QR: <strong id="qr-memo-preview" class="text-ink"></strong></span>
+              <button id="btn-copy-memo" type="button" class="shrink-0 font-bold text-teal hover:underline">Copy ND CK</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center justify-center rounded-2xl bg-cream border border-line p-4 min-h-[220px]">
+          <img id="qr-img" alt="Mã VietQR" class="w-52 h-52 object-contain rounded-xl bg-white p-2 border border-line" />
+          <div id="qr-fallback" class="hidden w-full text-center space-y-2 py-3">
+            <svg class="w-12 h-12 mx-auto text-teal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" />
+              <rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              <path d="M14 14h3v3h-3zm4 4h3v3h-3z" />
+            </svg>
+            <p class="text-xs font-bold text-ink">Không tải được ảnh VietQR — dùng thông tin bên dưới</p>
+            <p id="qr-fallback-detail" class="text-xs text-muted tabular-nums break-all"></p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+  <button id="btn-copy-qr-img" type="button" class="py-2 rounded-xl bg-cream border border-line text-xs font-bold hover:border-teal hover:text-teal">Copy ảnh QR</button>
+  <button id="btn-copy-summary" type="button" class="py-2 rounded-xl bg-cream border border-line text-xs font-bold hover:border-teal hover:text-teal">Copy tóm tắt</button>
+  <button id="btn-record-payment" type="button" class="py-2 rounded-xl bg-teal text-white text-xs font-bold hover:bg-tealDark">Ghi nhận đã trả</button>
+</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: JSON / CSV Backup & Import -->
+  <div id="modal-backup" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-lg rounded-2xl bg-card border border-line shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
+        <h3 class="text-base font-extrabold">Sao lưu &amp; Nhập dữ liệu (JSON / CSV)</h3>
+        <button type="button" onclick="closeModal('modal-backup')" class="text-muted hover:text-ink text-lg leading-none">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-export-json" type="button" class="px-3 py-2 rounded-xl bg-teal text-white text-xs font-bold">Tải JSON</button>
+          <button id="btn-export-csv" type="button" class="px-3 py-2 rounded-xl bg-cream border border-line text-xs font-bold">Tải CSV nhóm</button>
+          <label class="px-3 py-2 rounded-xl bg-cream border border-line text-xs font-bold cursor-pointer hover:border-teal">
+            <span>Nhập JSON</span>
+            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+        <textarea id="backup-json-box" rows="7" placeholder="Dán JSON để khôi phục..." class="w-full p-3 text-xs font-mono rounded-xl bg-cream border border-line"></textarea>
+        <div class="flex justify-end gap-2">
+          <button id="btn-restore-text" type="button" class="px-4 py-2 rounded-xl bg-ink text-white text-xs font-bold">Khôi phục từ ô văn bản</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'sono_vietqr_pro_v2';
+    const BANKS = [
+      ['MB', 'MBBank (970422)'],
+      ['VCB', 'Vietcombank (970436)'],
+      ['TCB', 'Techcombank (970407)'],
+      ['ACB', 'ACB (970416)'],
+      ['ICB', 'VietinBank (970415)'],
+      ['BIDV', 'BIDV (970418)'],
+      ['VPB', 'VPBank (970432)'],
+      ['TPB', 'TPBank (970423)'],
+      ['STB', 'Sacombank (970403)'],
+      ['VIB', 'VIB (970441)'],
+      ['MSB', 'MSB (970426)'],
+      ['CAKE', 'CAKE (546034)'],
+      ['MOMO', 'MoMo (Ví điện tử)']
+    ];
+
+    let state = {
+      myName: 'Tôi',
+      bank: { bankCode: 'MB', accountNo: '', accountName: '', template: 'compact2' },
+      activeGroupId: '',
+      showArchived: false,
+      simplifyDebts: true,
+      groups: []
+    };
+
+    let ui = {
+      splitMode: 'equal',
+      feedFilter: 'all',
+      search: '',
+      memberFilter: '',
+      categoryFilter: '',
+      memoTouched: false,
+      editingMemberId: null,
+      itemRows: [],
+      qrContext: null,
+      partialContext: null
+    };
+
+    // ---------- Utilities ----------
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const parseNum = (v) => {
+      const n = Number(String(v ?? '').replace(/[^\d-]/g, ''));
+      return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+    };
+    const formatVND = (n) => `${Math.round(Number(n) || 0).toLocaleString('vi-VN')} ₫`;
+    const formatInputNum = (el) => {
+      const n = parseNum(el.value);
+      el.value = n ? n.toLocaleString('vi-VN') : '';
+    };
+    const stripTone = (s) => String(s ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+      .replace(/[^a-zA-Z0-9 ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    function todayISO() {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function formatShortDate(isoDate) {
+      if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+      const [, m, d] = isoDate.split('-');
+      return `${d}/${m}`;
+    }
+
+    function copyText(text, successMsg = 'Đã sao chép.') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(successMsg, 'success');
+    }
+
+    function formatTimestamp(iso) {
+      const d = new Date(iso || Date.now());
+      if (Number.isNaN(d.getTime())) return '00/00/0000 00:00:00';
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      const color = type === 'error' ? 'bg-roseInk text-white' : type === 'success' ? 'bg-teal text-white' : 'bg-ink text-white';
+      el.className = `px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg fade-in ${color}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.remove(); }, 2800);
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      if (!m) return;
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (!m) return;
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    // ---------- Storage & Migration ----------
+    function createDefaultState() {
+      return {
+        myName: 'Quỳnh',
+        bank: { bankCode: 'MB', accountNo: '', accountName: '', template: 'compact2' },
+        activeGroupId: 'g_default',
+        showArchived: false,
+        simplifyDebts: true,
+        groups: [
+          {
+            id: 'g_default',
+            name: 'Sinh hoạt chung',
+            archived: false,
+            createdAt: new Date().toISOString(),
+            members: [
+              { id: 'm_me', name: 'Quỳnh', isMe: true, bank: null },
+              { id: 'm_minh', name: 'Minh', isMe: false, bank: null }
+            ],
+            expenses: [],
+            settlements: []
+          }
+        ]
+      };
+    }
+
+    function migrateState(raw) {
+      const base = createDefaultState();
+      if (!raw || typeof raw !== 'object') return base;
+      const myName = typeof raw.myName === 'string' && raw.myName.trim() ? raw.myName.trim() : base.myName;
+      const bankRaw = raw.bank && typeof raw.bank === 'object' ? raw.bank : {};
+      const bank = {
+        bankCode: typeof bankRaw.bankCode === 'string' && bankRaw.bankCode ? bankRaw.bankCode : 'MB',
+        accountNo: typeof bankRaw.accountNo === 'string' ? bankRaw.accountNo.trim() : '',
+        accountName: stripTone(bankRaw.accountName || '').toUpperCase(),
+        template: ['compact2', 'qr_only', 'compact', 'print'].includes(bankRaw.template) ? bankRaw.template : 'compact2'
+      };
+      const rawGroups = Array.isArray(raw.groups) && raw.groups.length ? raw.groups : base.groups;
+      const groups = rawGroups.map((g, gi) => {
+        const gObj = g && typeof g === 'object' ? g : {};
+        const members = Array.isArray(gObj.members) && gObj.members.length
+          ? gObj.members.map((m, mi) => ({
+              id: String(m?.id || `m_${gi}_${mi}`),
+              name: String(m?.name || (m?.isMe ? myName : `Thành viên ${mi + 1}`)),
+              isMe: Boolean(m?.isMe),
+              bank: m?.bank && typeof m.bank === 'object' && m.bank.accountNo
+                ? { bankCode: String(m.bank.bankCode || 'MB'), accountNo: String(m.bank.accountNo).trim(), accountName: stripTone(m.bank.accountName || '').toUpperCase() }
+                : null
+            }))
+          : [{ id: 'm_me', name: myName, isMe: true, bank: null }, { id: `m_${gi}_2`, name: 'Bạn bè', isMe: false, bank: null }];
+        if (!members.some((m) => m.isMe)) members[0].isMe = true;
+        members.forEach((m) => { if (m.isMe) m.name = myName; });
+        const expenses = Array.isArray(gObj.expenses)
+          ? gObj.expenses.map((e, ei) => ({
+              id: String(e?.id || `exp_${gi}_${ei}`),
+              title: String(e?.title || 'Khoản chi'),
+              amount: Math.max(0, Number(e?.amount) || 0),
+              paidBy: String(e?.paidBy || members[0].id),
+              category: String(e?.category || 'Khác'),
+              splitMode: String(e?.splitMode || 'equal'),
+              splits: Array.isArray(e?.splits) ? e.splits.map((s) => ({ memberId: String(s?.memberId || members[0].id), amount: Math.max(0, Number(s?.amount) || 0) })) : [],
+              itemDetails: e?.itemDetails && typeof e.itemDetails === 'object'
+                ? {
+                    rows: Array.isArray(e.itemDetails.rows)
+                      ? e.itemDetails.rows.map((r, ri) => ({
+                          id: String(r?.id || `it_${gi}_${ei}_${ri}`),
+                          name: String(r?.name || ''),
+                          price: Math.max(0, Number(r?.price) || 0),
+                          qty: Math.max(1, parseInt(r?.qty, 10) || 1),
+                          date: typeof r?.date === 'string' && r.date ? r.date : '',
+                          sharedBy: Array.isArray(r?.sharedBy) ? r.sharedBy.map(String) : []
+                        }))
+                      : [],
+                    fees: Math.max(0, Number(e.itemDetails.fees) || 0),
+                    discount: Math.max(0, Number(e.itemDetails.discount) || 0)
+                  }
+                : null,
+              memo: stripTone(e?.memo || e?.title || '').slice(0, 50),
+              notes: String(e?.notes || ''),
+              recordedAt: e?.recordedAt || new Date().toISOString(),
+              dueAt: e?.dueAt || null
+            }))
+          : [];
+        const settlements = Array.isArray(gObj.settlements)
+          ? gObj.settlements.map((s, si) => ({
+              id: String(s?.id || `set_${gi}_${si}`),
+              fromId: String(s?.fromId || members[0].id),
+              toId: String(s?.toId || members[0].id),
+              amount: Math.max(0, Number(s?.amount) || 0),
+              memo: String(s?.memo || ''),
+              expenseId: s?.expenseId || null,
+              recordedAt: s?.recordedAt || new Date().toISOString(),
+              undone: Boolean(s?.undone),
+              undoneAt: s?.undoneAt || null
+            }))
+          : [];
+        return { id: String(gObj.id || `g_${gi}`), name: String(gObj.name || `Nhóm ${gi + 1}`), archived: Boolean(gObj.archived), createdAt: gObj.createdAt || new Date().toISOString(), members, expenses, settlements };
+      });
+      const activeGroupId = groups.some((g) => g.id === raw.activeGroupId) ? raw.activeGroupId : groups[0].id;
+      return { myName, bank, activeGroupId, showArchived: Boolean(raw.showArchived), simplifyDebts: raw.simplifyDebts !== false, groups };
+    }
+
+    function loadState() {
+      try { state = migrateState(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')); }
+      catch (_) { state = createDefaultState(); }
+      saveState();
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch (e) { showToast('Không thể lưu localStorage: ' + e.message, 'error'); }
+    }
+
+    // ---------- Domain Helpers ----------
+    const getGroup = () => state.groups.find((g) => g.id === state.activeGroupId) || state.groups[0];
+    const getMe = (g) => g.members.find((m) => m.isMe) || g.members[0];
+    const getMemberName = (g, id) => {
+      const m = g.members.find((x) => x.id === id);
+      return m ? (m.isMe ? (state.myName || m.name || 'Tôi') : m.name) : 'Ẩn danh';
+    };
+
+    function setMyNameEverywhere(name) {
+      const clean = String(name || '').trim();
+      if (!clean) { showToast('Tên hiển thị không được trống.', 'error'); return; }
+      state.myName = clean;
+      state.groups.forEach((g) => g.members.forEach((m) => { if (m.isMe) m.name = clean; }));
+      saveState();
+      renderAll();
+      showToast(`Đã đổi tên hiển thị thành "${clean}".`, 'success');
+    }
+
+    // ---------- Balance & Simplification ----------
+    function computeNetBalances(group) {
+      const net = {};
+      group.members.forEach((m) => { net[m.id] = 0; });
+      group.expenses.forEach((exp) => {
+        if (typeof net[exp.paidBy] === 'number') net[exp.paidBy] += exp.amount;
+        (exp.splits || []).forEach((sp) => { if (typeof net[sp.memberId] === 'number') net[sp.memberId] -= sp.amount; });
+      });
+      group.settlements.forEach((s) => {
+        if (s.undone) return;
+        if (typeof net[s.fromId] === 'number') net[s.fromId] += s.amount;
+        if (typeof net[s.toId] === 'number') net[s.toId] -= s.amount;
+      });
+      return net;
+    }
+
+    function simplifyDebts(net) {
+      const creditors = [], debtors = [];
+      Object.entries(net).forEach(([id, val]) => {
+        const rounded = Math.round(val);
+        if (rounded > 0) creditors.push({ id, amt: rounded });
+        else if (rounded < 0) debtors.push({ id, amt: -rounded });
+      });
+      creditors.sort((a, b) => b.amt - a.amt);
+      debtors.sort((a, b) => b.amt - a.amt);
+      const transfers = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].amt, creditors[j].amt);
+        if (pay > 0) transfers.push({ fromId: debtors[i].id, toId: creditors[j].id, amount: pay });
+        debtors[i].amt -= pay;
+        creditors[j].amt -= pay;
+        if (debtors[i].amt === 0) i++;
+        if (creditors[j].amt === 0) j++;
+      }
+      return transfers;
+    }
+
+    function getExpenseRemaining(group, exp) {
+      const totalSplit = (exp.splits || []).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const debtPortion = Math.max(0, totalSplit - (exp.splits.find((x) => x.memberId === exp.paidBy)?.amount || 0));
+      const paidBack = group.settlements.filter((s) => !s.undone && s.expenseId === exp.id).reduce((sum, s) => sum + s.amount, 0);
+      return { debtPortion, paidBack, remaining: Math.max(0, debtPortion - paidBack) };
+    }
+
+    // ---------- Rendering ----------
+    function renderAll() {
+      const group = getGroup();
+      if (!group) return;
+      document.getElementById('active-group-subtitle').textContent = `Nhóm: ${group.name}${group.archived ? ' (Đã lưu trữ)' : ''} • ${group.members.length} thành viên`;
+      document.getElementById('header-my-name').value = state.myName;
+      document.getElementById('header-member-count').textContent = group.members.length;
+      document.getElementById('toggle-archived').checked = state.showArchived;
+      document.getElementById('toggle-simplify').checked = state.simplifyDebts;
+
+      const bankOk = Boolean(state.bank.bankCode && state.bank.accountNo && state.bank.accountName);
+      document.getElementById('bank-status-ok').classList.toggle('hidden', !bankOk);
+      document.getElementById('bank-status-missing').classList.toggle('hidden', bankOk);
+      if (bankOk) document.getElementById('bank-summary-text').textContent = `${state.bank.bankCode} • ${state.bank.accountNo} (${state.bank.accountName})`;
+
+      renderGroupTabs(group);
+      renderExpenseFormOptions(group);
+      renderSplitParticipants(group);
+      renderBalancesAndSettlements(group);
+      renderActivityList(group);
+    }
+
+    function renderGroupTabs(activeGroup) {
+      const visible = state.groups.filter((g) => state.showArchived || !g.archived);
+      document.getElementById('group-tabs').innerHTML = visible.map((g) => {
+        const isActive = g.id === activeGroup.id;
+        return `
+          <div class="inline-flex items-center rounded-xl overflow-hidden border ${isActive ? 'bg-teal text-white border-teal shadow-sm' : 'bg-card text-ink border-line'}">
+            <button type="button" onclick="switchGroup('${g.id}')" class="px-3 py-1.5 text-xs font-bold whitespace-nowrap">${esc(g.name)}${g.archived ? ' (Ẩn)' : ''}</button>
+            <button type="button" onclick="openGroupModal('${g.id}')" title="Đổi tên / Lưu trữ" class="px-2 py-1.5 text-xs ${isActive ? 'hover:bg-tealDark' : 'hover:bg-gray-100'}">✎</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderExpenseFormOptions(group) {
+      const paidSel = document.getElementById('exp-paid-by');
+      const prevPaid = paidSel.value;
+      paidSel.innerHTML = group.members.map((m) => `<option value="${m.id}">${esc(getMemberName(group, m.id))}</option>`).join('');
+      paidSel.value = group.members.some((m) => m.id === prevPaid) ? prevPaid : getMe(group).id;
+
+      const filterMember = document.getElementById('filter-member');
+      const prevFilter = filterMember.value;
+      filterMember.innerHTML = `<option value="">Mọi thành viên</option>` + group.members.map((m) => `<option value="${m.id}">${esc(getMemberName(group, m.id))}</option>`).join('');
+      filterMember.value = group.members.some((m) => m.id === prevFilter) ? prevFilter : '';
+    }
+
+    function renderSplitParticipants(group) {
+      const box = document.getElementById('split-participants');
+      const total = parseNum(document.getElementById('exp-amount').value);
+      const mode = ui.splitMode;
+      if (mode === 'direct') {
+        const paidBy = document.getElementById('exp-paid-by').value;
+        const others = group.members.filter((m) => m.id !== paidBy);
+        box.innerHTML = `
+          <label class="block text-xs font-semibold text-muted mb-1">Người đối ứng (1-1)</label>
+          <select id="direct-target" class="w-full px-3 py-2 text-sm rounded-xl bg-card border border-line">
+            ${others.map((m) => `<option value="${m.id}">${esc(getMemberName(group, m.id))}</option>`).join('')}
+          </select>
+        `;
+        return;
+      }
+      box.innerHTML = group.members.map((m) => {
+        const suffix = mode === 'percent' ? '%' : mode === 'shares' ? 'phần' : '₫';
+        const placeholder = mode === 'equal' ? 'Tự chia đều' : mode === 'shares' ? '1' : '0';
+        const defaultVal = mode === 'shares' ? '1' : '';
+        return `
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <label class="inline-flex items-center gap-2 font-semibold text-ink cursor-pointer min-w-0">
+              <input type="checkbox" data-member="${m.id}" checked class="split-check rounded border-gray-300 text-teal focus:ring-teal" />
+              <span class="truncate">${esc(getMemberName(group, m.id))}</span>
+            </label>
+            ${mode === 'equal'
+              ? `<span class="text-muted tabular-nums">${total > 0 ? formatVND(Math.round(total / group.members.length)) : '0 ₫'}</span>`
+              : `<div class="flex items-center gap-1"><input type="text" inputmode="numeric" data-val-member="${m.id}" value="${defaultVal}" placeholder="${placeholder}" class="split-val w-24 px-2 py-1 rounded-lg bg-card border border-line text-right tabular-nums" /><span class="text-muted w-7 text-right">${suffix}</span></div>`}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderBalancesAndSettlements(group) {
+      const net = computeNetBalances(group);
+      const me = getMe(group);
+      const myNet = Math.round(net[me.id] || 0);
+      const owedToMe = myNet > 0 ? myNet : 0;
+      const iOwe = myNet < 0 ? -myNet : 0;
+
+      const groupTotal = group.expenses.reduce((s, e) => s + e.amount, 0);
+      document.getElementById('kpi-owed-to-me').textContent = formatVND(owedToMe);
+      document.getElementById('kpi-i-owe').textContent = formatVND(iOwe);
+      document.getElementById('kpi-group-total').textContent = formatVND(groupTotal);
+      document.getElementById('kpi-expense-count').textContent = `${group.expenses.length} khoản chi`;
+
+      // Compact non-zero balance chips
+      document.getElementById('member-balances').innerHTML = (() => {
+        const nonZero = group.members.map((m) => ({ m, v: Math.round(net[m.id] || 0) })).filter((x) => x.v !== 0);
+        if (!nonZero.length) {
+          return `<span class="inline-flex items-center px-3 py-1.5 rounded-full bg-cream border border-line text-xs font-semibold text-muted">Cả nhóm đang cân bằng</span>`;
+        }
+        return nonZero.map(({ m, v }) => {
+          const cls = v > 0 ? 'text-tealDark bg-tealSoft/70 border-teal/25' : 'text-roseInk bg-roseSoft/70 border-roseInk/25';
+          const label = v > 0 ? `Được nhận ${formatVND(v)}` : `Còn nợ ${formatVND(-v)}`;
+          return `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold ${cls}"><span class="text-ink">${esc(getMemberName(group, m.id))}</span><span class="tabular-nums">${label}</span></span>`;
+        }).join('');
+      })();
+
+      const transfers = simplifyDebts(net);
+      const box = document.getElementById('settlement-suggestions');
+      if (!transfers.length) {
+        box.innerHTML = `<p class="text-xs text-muted py-1">Tất cả số dư trong nhóm đã cân bằng.</p>`;
+        return;
+      }
+
+      box.innerHTML = transfers.map((t) => {
+        const fromName = getMemberName(group, t.fromId);
+        const toName = getMemberName(group, t.toId);
+        const memo = stripTone(`${fromName} tra ${toName}`).slice(0, 50);
+        return `
+          <div class="rounded-xl bg-cream border border-line px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 text-xs sm:text-sm">
+              <strong class="text-ink">${esc(fromName)}</strong>
+              <span class="text-muted">→</span>
+              <strong class="text-ink">${esc(toName)}</strong>
+              <span class="ml-1.5 px-2.5 py-0.5 rounded-full bg-tealSoft/80 text-tealDark font-extrabold tabular-nums text-xs">${formatVND(t.amount)}</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="openQRModal('${t.fromId}','${t.toId}',${t.amount},'${esc(memo)}',null)"
+                class="px-3.5 py-1.5 rounded-xl bg-teal text-white text-xs font-bold hover:bg-tealDark shadow-sm">VietQR</button>
+              <button type="button" onclick="openPartialModal('${t.fromId}','${t.toId}',${t.amount},'','${esc(memo)}',null)"
+                class="px-2.5 py-1.5 rounded-xl bg-amberSoft text-amberInk border border-amber-200 text-xs font-bold hover:bg-amber-100">Trả 1 phần</button>
+              <button type="button" onclick="recordSettlement('${t.fromId}','${t.toId}',${t.amount},'${esc(memo)}',null)"
+                class="px-3 py-1.5 rounded-xl bg-card border border-line text-xs font-semibold hover:border-teal">Đã trả</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderActivityList(group) {
+      const items = [];
+      group.expenses.forEach((e) => items.push({ kind: 'expense', at: e.recordedAt, data: e, rem: getExpenseRemaining(group, e) }));
+      group.settlements.forEach((s) => items.push({ kind: 'settlement', at: s.recordedAt, data: s }));
+      items.sort((a, b) => new Date(b.at) - new Date(a.at));
+
+      const filtered = items.filter((it) => {
+        if (ui.feedFilter === 'open' && (it.kind !== 'expense' || it.rem.remaining <= 0)) return false;
+        if (ui.feedFilter === 'settled' && it.kind === 'expense' && it.rem.remaining > 0) return false;
+        if (ui.categoryFilter && (it.kind !== 'expense' || it.data.category !== ui.categoryFilter)) return false;
+        if (ui.memberFilter) {
+          if (it.kind === 'expense') {
+            if (it.data.paidBy !== ui.memberFilter && !(it.data.splits || []).some((sp) => sp.memberId === ui.memberFilter)) return false;
+          } else if (it.data.fromId !== ui.memberFilter && it.data.toId !== ui.memberFilter) return false;
+        }
+        if (ui.search) {
+          const q = ui.search.toLowerCase();
+          const text = it.kind === 'expense'
+            ? `${it.data.title} ${it.data.notes} ${it.data.memo}`.toLowerCase()
+            : `${getMemberName(group, it.data.fromId)} ${getMemberName(group, it.data.toId)} ${it.data.memo}`.toLowerCase();
+          if (!text.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('feed-count').textContent = `${filtered.length} mục`;
+      const list = document.getElementById('activity-list');
+      if (!filtered.length) {
+        list.innerHTML = `<p class="text-xs text-muted py-6 text-center">Chưa có giao dịch nào khớp bộ lọc.</p>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map((it) => {
+        if (it.kind === 'expense') {
+          const e = it.data;
+          const isDone = it.rem.remaining === 0;
+          const payerName = getMemberName(group, e.paidBy);
+          const memo = stripTone(e.memo || e.title).slice(0, 50);
+          const debtorSplit = (e.splits || []).find((sp) => sp.memberId !== e.paidBy && sp.amount > 0);
+          const defaultFromId = debtorSplit ? debtorSplit.memberId : getMe(group).id;
+          return `
+            <div class="rounded-xl border border-line bg-cream/60 p-3.5 space-y-2">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-card border border-line text-ink">${esc(e.category)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isDone ? 'bg-tealSoft text-tealDark' : 'bg-amberSoft text-amberInk'}">${isDone ? 'Đã tất toán' : `Còn ${formatVND(it.rem.remaining)}`}</span>
+                    <span class="text-[11px] text-muted tabular-nums">${formatTimestamp(e.recordedAt)}</span>
+                  </div>
+                  <h3 class="mt-1 text-sm font-bold text-ink truncate">${esc(e.title)}</h3>
+                  <p class="text-xs text-muted">Trả bởi <strong>${esc(payerName)}</strong>${e.notes ? ` • ${esc(e.notes)}` : ''}</p>
+                </div>
+                <div class="text-right tabular-nums"><p class="text-sm font-extrabold text-ink">${formatVND(e.amount)}</p></div>
+              </div>
+              <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-line/60 text-xs">
+                ${it.rem.remaining > 0 ? `<button type="button" onclick="openPartialModal('${defaultFromId}','${e.paidBy}',${it.rem.remaining},'${esc(e.title)}','${esc(memo)}','${e.id}')" class="px-2.5 py-1 rounded-lg bg-amberSoft text-amberInk font-bold hover:bg-amber-100">Trả 1 phần</button>` : ''}
+                ${it.rem.remaining > 0 ? `<button type="button" onclick="openQRModal('${defaultFromId}','${e.paidBy}',${it.rem.remaining},'${esc(memo)}','${e.id}')" class="px-2.5 py-1 rounded-lg bg-tealSoft/70 text-tealDark font-bold hover:bg-tealSoft">VietQR</button>` : ''}
+                <button type="button" onclick="startEditExpense('${e.id}')" class="px-2.5 py-1 rounded-lg bg-card border border-line font-semibold text-ink hover:border-teal">Sửa</button>
+                <button type="button" onclick="deleteExpense('${e.id}')" class="px-2.5 py-1 rounded-lg bg-roseSoft/60 text-roseInk font-semibold hover:bg-roseSoft">Xóa</button>
+              </div>
+            </div>
+          `;
+        }
+        const s = it.data;
+        return `
+          <div class="rounded-xl border border-line bg-card p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div>
+              <span class="px-2 py-0.5 rounded-full font-bold ${s.undone ? 'bg-gray-100 text-muted line-through' : 'bg-tealSoft text-tealDark'}">Thanh toán</span>
+              <strong class="ml-1.5 text-ink">${esc(getMemberName(group, s.fromId))}</strong>
+              <span class="text-muted">→</span>
+              <strong class="text-ink">${esc(getMemberName(group, s.toId))}</strong>
+              <span class="ml-1 font-extrabold tabular-nums ${s.undone ? 'line-through text-muted' : 'text-teal'}">${formatVND(s.amount)}</span>
+              <span class="ml-2 text-muted tabular-nums">${formatTimestamp(s.recordedAt)}</span>
+            </div>
+            <button type="button" onclick="toggleUndoSettlement('${s.id}')" class="font-bold ${s.undone ? 'text-teal' : 'text-amberInk'} hover:underline">${s.undone ? 'Khôi phục' : 'Hoàn tác'}</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ---------- Expense CRUD ----------
+    function computeSplitsFromForm(group, total) {
+      const paidBy = document.getElementById('exp-paid-by').value;
+      const mode = ui.splitMode;
+      if (mode === 'direct') {
+        const target = document.getElementById('direct-target')?.value;
+        return !target || target === paidBy ? null : [{ memberId: target, amount: total }];
+      }
+      const checkedIds = Array.from(document.querySelectorAll('.split-check:checked')).map((el) => el.dataset.member);
+      if (!checkedIds.length) return null;
+      if (mode === 'equal') {
+        const base = Math.floor(total / checkedIds.length);
+        const rem = total - base * checkedIds.length;
+        return checkedIds.map((id, i) => ({ memberId: id, amount: base + (i < rem ? 1 : 0) }));
+      }
+      const rawVals = checkedIds.map((id) => ({ memberId: id, val: parseNum(document.querySelector(`[data-val-member="${id}"]`)?.value) }));
+      if (mode === 'percent') {
+        const sumPct = rawVals.reduce((s, x) => s + x.val, 0);
+        return sumPct <= 0 ? null : rawVals.map((x) => ({ memberId: x.memberId, amount: Math.round((total * x.val) / sumPct) }));
+      }
+      const sumShares = rawVals.reduce((s, x) => s + x.val, 0);
+      return sumShares <= 0 ? null : rawVals.map((x) => ({ memberId: x.memberId, amount: Math.round((total * x.val) / sumShares) }));
+    }
+
+    document.getElementById('expense-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const group = getGroup();
+      const title = document.getElementById('exp-title').value.trim();
+      const amount = parseNum(document.getElementById('exp-amount').value);
+      const paidBy = document.getElementById('exp-paid-by').value;
+      const category = document.getElementById('exp-category').value;
+      const dueAt = document.getElementById('exp-due').value || null;
+      const notes = document.getElementById('exp-notes').value.trim();
+      const memo = stripTone(document.getElementById('exp-memo').value || title).slice(0, 50);
+      if (!title || amount <= 0) { showToast('Nhập nội dung và số tiền hợp lệ.', 'error'); return; }
+      const splits = computeSplitsFromForm(group, amount);
+      if (!splits) { showToast('Kiểm tra lại cách chia / người tham gia.', 'error'); return; }
+
+      const editId = document.getElementById('exp-edit-id').value;
+      if (editId) {
+        const existing = group.expenses.find((x) => x.id === editId);
+        if (existing) Object.assign(existing, { title, amount, paidBy, category, splitMode: ui.splitMode, splits, memo, notes, dueAt });
+        showToast('Đã cập nhật khoản chi.', 'success');
+      } else {
+        group.expenses.unshift({ id: 'exp_' + Date.now(), title, amount, paidBy, category, splitMode: ui.splitMode, splits, memo, notes, recordedAt: new Date().toISOString(), dueAt });
+        showToast('Đã thêm khoản chi kèm giờ chính xác.', 'success');
+      }
+      saveState();
+      resetExpenseForm();
+      renderAll();
+    });
+
+    function startEditExpense(id) {
+      const exp = getGroup().expenses.find((x) => x.id === id);
+      if (!exp) return;
+
+      if (exp.splitMode === 'itemized' && exp.itemDetails && Array.isArray(exp.itemDetails.rows) && exp.itemDetails.rows.length) {
+        openItemizedModal(exp);
+        return;
+      }
+
+      document.getElementById('exp-edit-id').value = exp.id;
+      document.getElementById('exp-title').value = exp.title;
+      document.getElementById('exp-amount').value = exp.amount.toLocaleString('vi-VN');
+      document.getElementById('exp-paid-by').value = exp.paidBy;
+      document.getElementById('exp-category').value = exp.category;
+      document.getElementById('exp-due').value = exp.dueAt || '';
+      document.getElementById('exp-memo').value = exp.memo || '';
+      document.getElementById('exp-notes').value = exp.notes || '';
+      document.getElementById('form-heading').textContent = 'Sửa khoản chi';
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+      ui.memoTouched = true;
+      setSplitMode(exp.splitMode === 'itemized' ? 'exact' : exp.splitMode);
+
+      if (exp.splitMode === 'itemized' || exp.splitMode === 'exact') {
+        const splitMap = new Map((exp.splits || []).map((s) => [s.memberId, s.amount]));
+        document.querySelectorAll('.split-check').forEach((chk) => {
+          chk.checked = splitMap.has(chk.dataset.member) && splitMap.get(chk.dataset.member) > 0;
+        });
+        document.querySelectorAll('.split-val').forEach((inp) => {
+          const val = splitMap.get(inp.dataset.valMember) || 0;
+          inp.value = val ? val.toLocaleString('vi-VN') : '';
+        });
+      }
+    }
+
+    function deleteExpense(id) {
+      const g = getGroup();
+      g.expenses = g.expenses.filter((x) => x.id !== id);
+      saveState();
+      renderAll();
+      showToast('Đã xóa khoản chi.', 'info');
+    }
+
+    function resetExpenseForm() {
+      document.getElementById('expense-form').reset();
+      document.getElementById('exp-edit-id').value = '';
+      document.getElementById('form-heading').textContent = 'Thêm khoản chi / nợ';
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+      ui.memoTouched = false;
+      setSplitMode('equal');
+    }
+
+    function setSplitMode(mode) {
+      ui.splitMode = mode;
+      document.querySelectorAll('.split-btn').forEach((btn) => {
+        btn.className = `split-btn py-1.5 rounded-lg ${btn.dataset.split === mode ? 'bg-teal text-white' : 'text-muted hover:text-ink'}`;
+      });
+      renderSplitParticipants(getGroup());
+    }
+
+    // ---------- Groups & Members Inline Edit ----------
+    function switchGroup(id) { state.activeGroupId = id; ui.editingMemberId = null; saveState(); renderAll(); }
+    function openGroupModal(groupId = null) {
+      const isEdit = Boolean(groupId);
+      const g = isEdit ? state.groups.find((x) => x.id === groupId) : null;
+      document.getElementById('group-modal-title').textContent = isEdit ? 'Đổi tên / Lưu trữ nhóm' : 'Nhóm mới';
+      document.getElementById('group-edit-id').value = g ? g.id : '';
+      document.getElementById('group-name-input').value = g ? g.name : '';
+      document.getElementById('btn-archive-group').classList.toggle('hidden', !isEdit);
+      document.getElementById('btn-delete-group').classList.toggle('hidden', !isEdit || state.groups.length <= 1);
+      if (g) document.getElementById('btn-archive-group').textContent = g.archived ? 'Bỏ lưu trữ' : 'Lưu trữ';
+      openModal('modal-group');
+    }
+
+    document.getElementById('group-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('group-name-input').value.trim();
+      if (!name) return;
+      const editId = document.getElementById('group-edit-id').value;
+      if (editId) {
+        const g = state.groups.find((x) => x.id === editId);
+        if (g) g.name = name;
+      } else {
+        const newId = 'g_' + Date.now();
+        state.groups.push({ id: newId, name, archived: false, createdAt: new Date().toISOString(), members: [{ id: 'm_me', name: state.myName || 'Tôi', isMe: true, bank: null }], expenses: [], settlements: [] });
+        state.activeGroupId = newId;
+      }
+      saveState(); closeModal('modal-group'); renderAll(); showToast('Đã lưu nhóm.', 'success');
+    });
+
+    document.getElementById('btn-archive-group').addEventListener('click', () => {
+      const g = state.groups.find((x) => x.id === document.getElementById('group-edit-id').value);
+      if (!g) return;
+      g.archived = !g.archived; saveState(); closeModal('modal-group'); renderAll();
+    });
+
+    document.getElementById('btn-delete-group').addEventListener('click', () => {
+      if (state.groups.length <= 1) return;
+      const id = document.getElementById('group-edit-id').value;
+      state.groups = state.groups.filter((x) => x.id !== id);
+      if (state.activeGroupId === id) state.activeGroupId = state.groups[0].id;
+      saveState(); closeModal('modal-group'); renderAll();
+    });
+
+    function openMembersModal() {
+      document.getElementById('members-group-label').textContent = `Nhóm: ${getGroup().name}`;
+      document.getElementById('new-member-bank').innerHTML = `<option value="">TK (tùy chọn)</option>` + BANKS.map(([c, l]) => `<option value="${c}">${l}</option>`).join('');
+      renderMembersList();
+      openModal('modal-members');
+    }
+
+    function renderMembersList() {
+      const g = getGroup();
+      document.getElementById('members-list').innerHTML = g.members.map((m) => {
+        const display = m.isMe ? state.myName : m.name;
+        if (ui.editingMemberId === m.id) {
+          return `
+            <div class="rounded-xl bg-cream border border-teal p-3 space-y-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input id="em-name-${m.id}" type="text" value="${esc(display)}" class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-card border border-line" />
+                <select id="em-bank-${m.id}" class="px-2 py-1.5 text-xs rounded-lg bg-card border border-line">
+                  <option value="">Không gắn TK</option>
+                  ${BANKS.map(([c, l]) => `<option value="${c}" ${m.bank?.bankCode === c ? 'selected' : ''}>${l}</option>`).join('')}
+                </select>
+                <input id="em-acc-${m.id}" type="text" value="${esc(m.bank?.accountNo || '')}" placeholder="Số TK" class="px-2.5 py-1.5 text-xs tabular-nums rounded-lg bg-card border border-line" />
+                <input id="em-holder-${m.id}" type="text" value="${esc(m.bank?.accountName || '')}" placeholder="Chủ TK" class="px-2.5 py-1.5 text-xs uppercase rounded-lg bg-card border border-line" />
+              </div>
+              <div class="flex justify-end gap-2">
+                <button type="button" onclick="ui.editingMemberId=null;renderMembersList();" class="px-2.5 py-1 rounded-lg bg-card border border-line text-xs font-semibold">Hủy</button>
+                <button type="button" onclick="saveMemberInline('${m.id}')" class="px-3 py-1 rounded-lg bg-teal text-white text-xs font-bold">Lưu</button>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="rounded-xl bg-cream border border-line px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-ink truncate">${esc(display)} ${m.isMe ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-tealSoft text-tealDark">Tôi</span>' : ''}</p>
+              <p class="text-xs text-muted truncate">${m.bank?.accountNo ? `${esc(m.bank.bankCode)} • ${esc(m.bank.accountNo)} (${esc(m.bank.accountName)})` : 'Chưa gắn TK riêng'}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="ui.editingMemberId='${m.id}';renderMembersList();" class="text-xs font-bold text-teal hover:underline">Sửa</button>
+              ${!m.isMe ? `<button type="button" onclick="deleteMember('${m.id}')" class="text-xs font-semibold text-roseInk hover:underline">Xóa</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function saveMemberInline(id) {
+      const m = getGroup().members.find((x) => x.id === id);
+      if (!m) return;
+      const name = document.getElementById(`em-name-${id}`).value.trim();
+      if (!name) { showToast('Tên không được trống.', 'error'); return; }
+      const bankCode = document.getElementById(`em-bank-${id}`).value;
+      const accountNo = document.getElementById(`em-acc-${id}`).value.trim();
+      const accountName = stripTone(document.getElementById(`em-holder-${id}`).value).toUpperCase();
+      m.name = name;
+      m.bank = bankCode && accountNo ? { bankCode, accountNo, accountName } : null;
+      if (m.isMe) state.myName = name;
+      ui.editingMemberId = null;
+      saveState(); renderMembersList(); renderAll(); showToast('Đã cập nhật thành viên.', 'success');
+    }
+
+    function deleteMember(id) {
+      const g = getGroup();
+      g.members = g.members.filter((m) => m.id !== id);
+      saveState(); renderMembersList(); renderAll();
+    }
+
+    document.getElementById('add-member-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('new-member-name').value.trim();
+      const bankCode = document.getElementById('new-member-bank').value;
+      if (!name) return;
+      getGroup().members.push({ id: 'm_' + Date.now(), name, isMe: false, bank: bankCode ? { bankCode, accountNo: '', accountName: '' } : null });
+      document.getElementById('new-member-name').value = '';
+      saveState(); renderMembersList(); renderAll();
+    });
+
+    // ---------- Itemized Bill Splitter (Chip UI + Event Delegation + Voucher/Fee per head) ----------
+    function openItemizedModal(editingExp = null) {
+      const g = getGroup();
+      const sel = document.getElementById('item-paid-by');
+      sel.innerHTML = g.members.map((m) => `<option value="${m.id}">${esc(getMemberName(g, m.id))}</option>`).join('');
+
+      if (editingExp && editingExp.id) {
+        document.getElementById('item-edit-id').value = editingExp.id;
+        document.getElementById('itemized-modal-title').textContent = 'Sửa bill tách món';
+        document.getElementById('btn-save-itemized').textContent = 'Cập nhật bill tách món';
+        document.getElementById('item-title').value = editingExp.title || '';
+        sel.value = g.members.some((m) => m.id === editingExp.paidBy) ? editingExp.paidBy : getMe(g).id;
+        document.getElementById('item-category').value = editingExp.category || 'Ăn uống';
+        const d = editingExp.itemDetails || {};
+        document.getElementById('item-fees').value = d.fees ? d.fees.toLocaleString('vi-VN') : '';
+        document.getElementById('item-discount').value = d.discount ? d.discount.toLocaleString('vi-VN') : '';
+        ui.itemRows = Array.isArray(d.rows) && d.rows.length
+          ? d.rows.map((r) => ({
+              id: r.id || ('it_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5)),
+              name: r.name || '',
+              price: Number(r.price) || 0,
+              qty: Math.max(1, parseInt(r.qty, 10) || 1),
+              date: r.date || '',
+              sharedBy: Array.isArray(r.sharedBy) ? [...r.sharedBy] : []
+            }))
+          : [{ id: 'it_' + Date.now(), name: '', price: 0, qty: 1, date: todayISO(), sharedBy: [] }];
+      } else {
+        document.getElementById('item-edit-id').value = '';
+        document.getElementById('itemized-modal-title').textContent = 'Tách bill theo món';
+        document.getElementById('btn-save-itemized').textContent = 'Lưu thành khoản chi';
+        document.getElementById('item-title').value = '';
+        document.getElementById('item-fees').value = '';
+        document.getElementById('item-discount').value = '';
+        sel.value = getMe(g).id;
+        ui.itemRows = [{ id: 'it_' + Date.now(), name: '', price: 0, qty: 1, date: todayISO(), sharedBy: [] }];
+      }
+
+      renderItemRows();
+      renderItemPreview();
+      openModal('modal-itemized');
+    }
+
+    function renderItemRows() {
+      const g = getGroup();
+      const me = getMe(g);
+      document.getElementById('item-rows').innerHTML = ui.itemRows.map((r) => {
+        const lineTotal = (r.price || 0) * (r.qty || 1);
+        const hasPeople = (r.sharedBy || []).length > 0;
+        return `
+          <div class="rounded-xl bg-cream border ${hasPeople ? 'border-line' : 'border-amber-300'} p-3 space-y-2.5" data-row-id="${esc(r.id)}">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+              <input type="text" data-item-input="name" value="${esc(r.name)}" placeholder="Tên món"
+                class="sm:col-span-4 px-2.5 py-1.5 text-xs rounded-lg bg-card border border-line" />
+              <input type="date" data-item-input="date" value="${esc(r.date || '')}" aria-label="Ngày của món"
+                class="sm:col-span-3 px-2 py-1.5 text-xs rounded-lg bg-card border border-line" />
+              <input type="text" inputmode="numeric" data-item-input="price" value="${r.price ? r.price.toLocaleString('vi-VN') : ''}" placeholder="Đơn giá"
+                class="sm:col-span-2 px-2.5 py-1.5 text-xs tabular-nums rounded-lg bg-card border border-line" />
+              <input type="number" min="1" data-item-input="qty" value="${r.qty}"
+                class="sm:col-span-1 px-2 py-1.5 text-xs tabular-nums rounded-lg bg-card border border-line" />
+              <button type="button" data-item-action="remove" class="sm:col-span-2 py-1.5 rounded-lg bg-roseSoft text-roseInk text-xs font-bold">Xóa</button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${g.members.map((m) => {
+                  const selected = (r.sharedBy || []).includes(m.id);
+                  return `<button type="button" data-item-action="toggle" data-member-id="${esc(m.id)}"
+                    class="px-2.5 py-1 rounded-full border font-semibold transition ${selected ? 'bg-teal text-white border-teal' : 'bg-card text-muted border-line hover:border-teal'}">
+                    ${esc(getMemberName(g, m.id))}
+                  </button>`;
+                }).join('')}
+                ${!hasPeople ? `<span class="px-2 py-0.5 rounded-full bg-amberSoft text-amberInk font-bold">Chưa chọn ai</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-item-action="all" class="px-2 py-0.5 rounded bg-card border border-line font-semibold hover:border-teal">Tất cả</button>
+                <button type="button" data-item-action="none" class="px-2 py-0.5 rounded bg-card border border-line font-semibold hover:border-roseInk">Bỏ hết</button>
+                <button type="button" data-item-action="me" data-me-id="${esc(me.id)}" class="px-2 py-0.5 rounded bg-card border border-line font-semibold hover:border-teal">Chỉ mình tôi</button>
+                <span class="ml-1 font-bold text-ink tabular-nums">${formatVND(lineTotal)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('item-rows').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-item-action]');
+      if (!btn) return;
+      const rowEl = btn.closest('[data-row-id]');
+      if (!rowEl) return;
+      const id = rowEl.dataset.rowId;
+      const r = ui.itemRows.find((x) => x.id === id);
+      if (!r) return;
+      const action = btn.dataset.itemAction;
+      const g = getGroup();
+
+      if (action === 'toggle') {
+        const mid = btn.dataset.memberId;
+        const set = new Set(Array.isArray(r.sharedBy) ? r.sharedBy : []);
+        if (set.has(mid)) set.delete(mid); else set.add(mid);
+        r.sharedBy = Array.from(set);
+      } else if (action === 'all') {
+        r.sharedBy = g.members.map((m) => m.id);
+      } else if (action === 'none') {
+        r.sharedBy = [];
+      } else if (action === 'me') {
+        r.sharedBy = [btn.dataset.meId || getMe(g).id];
+      } else if (action === 'remove') {
+        ui.itemRows = ui.itemRows.filter((x) => x.id !== id);
+        if (!ui.itemRows.length) ui.itemRows = [{ id: 'it_' + Date.now(), name: '', price: 0, qty: 1, date: todayISO(), sharedBy: [] }];
+      }
+      renderItemRows();
+      renderItemPreview();
+    });
+
+    document.getElementById('item-rows').addEventListener('input', (e) => {
+      const inp = e.target.closest('[data-item-input]');
+      if (!inp) return;
+      const rowEl = inp.closest('[data-row-id]');
+      const r = ui.itemRows.find((x) => x.id === rowEl?.dataset.rowId);
+      if (!r) return;
+      const field = inp.dataset.itemInput;
+      if (field === 'price') r.price = parseNum(inp.value);
+      else if (field === 'qty') r.qty = Math.max(1, parseInt(inp.value, 10) || 1);
+      else if (field === 'date') r.date = inp.value;
+      else r.name = inp.value;
+      renderItemPreview();
+    });
+
+    function computeItemized(g) {
+      const fees = parseNum(document.getElementById('item-fees').value);
+      const discount = parseNum(document.getElementById('item-discount').value);
+      const paidBy = document.getElementById('item-paid-by').value;
+      const subMap = {};
+      g.members.forEach((m) => { subMap[m.id] = 0; });
+
+      let subtotal = 0;
+      const names = [];
+      ui.itemRows.forEach((r) => {
+        const line = (r.price || 0) * (r.qty || 1);
+        const sharers = (r.sharedBy || []).filter((id) => g.members.some((m) => m.id === id));
+        if (line <= 0 || !sharers.length) return;
+        subtotal += line;
+        if (r.name.trim()) {
+          const dLabel = formatShortDate(r.date);
+          names.push(`${r.name.trim()} ×${r.qty}${dLabel ? ` (${dLabel})` : ''}`);
+        }
+        const base = Math.floor(line / sharers.length);
+        const rem = line - base * sharers.length;
+        sharers.forEach((id, i) => { subMap[id] += base + (i < rem ? 1 : 0); });
+      });
+
+      const total = Math.max(0, subtotal + fees - discount);
+      const activeIds = g.members.filter((m) => (subMap[m.id] || 0) > 0).map((m) => m.id);
+      const nActive = activeIds.length;
+      const feePerHead = nActive ? Math.floor(fees / nActive) : 0;
+      const feeRem = nActive ? fees - feePerHead * nActive : 0;
+      const discPerHead = nActive ? Math.floor(discount / nActive) : 0;
+      const discRem = nActive ? discount - discPerHead * nActive : 0;
+
+      const rows = g.members.map((m) => {
+        const idx = activeIds.indexOf(m.id);
+        const baseSub = subMap[m.id] || 0;
+        if (idx === -1) return { memberId: m.id, name: getMemberName(g, m.id), baseSub, finalAmt: 0 };
+        const myFee = feePerHead + (idx < feeRem ? 1 : 0);
+        const myDisc = discPerHead + (idx < discRem ? 1 : 0);
+        return { memberId: m.id, name: getMemberName(g, m.id), baseSub, finalAmt: Math.max(0, baseSub + myFee - myDisc) };
+      });
+      const diff = total - rows.reduce((s, x) => s + x.finalAmt, 0);
+      if (diff !== 0 && rows.length) {
+        const target = rows.find((x) => x.memberId === paidBy) || rows.find((x) => x.baseSub > 0) || rows[0];
+        target.finalAmt = Math.max(0, target.finalAmt + diff);
+      }
+      return { subtotal, fees, discount, total, rows, summary: names.slice(0, 4).join(', ') };
+    }
+
+    function renderItemPreview() {
+      const res = computeItemized(getGroup());
+      document.getElementById('item-subtotal').textContent = formatVND(res.subtotal);
+      document.getElementById('item-total').textContent = formatVND(res.total);
+      document.getElementById('item-preview-body').innerHTML = res.rows.map((r) => {
+        const adj = r.finalAmt - r.baseSub;
+        return `
+          <tr>
+            <td class="py-1.5 pr-2 font-semibold">${esc(r.name)}</td>
+            <td class="py-1.5 px-2 text-right text-muted">${formatVND(r.baseSub)}</td>
+            <td class="py-1.5 px-2 text-right ${adj >= 0 ? 'text-amberInk' : 'text-teal'}">${adj >= 0 ? '+' : ''}${formatVND(adj)}</td>
+            <td class="py-1.5 pl-2 text-right font-bold">${formatVND(r.finalAmt)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('btn-add-item').addEventListener('click', () => {
+      ui.itemRows.push({ id: 'it_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), name: '', price: 0, qty: 1, date: todayISO(), sharedBy: [] });
+      renderItemRows();
+      renderItemPreview();
+    });
+
+    document.getElementById('btn-save-itemized').addEventListener('click', () => {
+      const g = getGroup();
+      const res = computeItemized(g);
+      if (res.total <= 0) { showToast('Nhập ít nhất 1 món có giá và chọn người dùng.', 'error'); return; }
+      const title = document.getElementById('item-title').value.trim() || 'Bill tách món';
+      const paidBy = document.getElementById('item-paid-by').value;
+      const category = document.getElementById('item-category').value;
+      const notes = [res.summary ? `Món: ${res.summary}` : '', res.fees ? `Phí ship: ${formatVND(res.fees)}` : '', res.discount ? `Voucher -${formatVND(res.discount)}` : ''].filter(Boolean).join(' • ');
+      const itemDetails = {
+        rows: ui.itemRows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          price: r.price,
+          qty: r.qty,
+          date: r.date || '',
+          sharedBy: [...(r.sharedBy || [])]
+        })),
+        fees: res.fees,
+        discount: res.discount
+      };
+      const splits = res.rows.filter((r) => r.finalAmt > 0).map((r) => ({ memberId: r.memberId, amount: r.finalAmt }));
+      const editId = document.getElementById('item-edit-id').value;
+
+      if (editId) {
+        const existing = g.expenses.find((x) => x.id === editId);
+        if (existing) {
+          Object.assign(existing, {
+            title, amount: res.total, paidBy, category,
+            splitMode: 'itemized', splits, itemDetails,
+            memo: stripTone(title).slice(0, 50), notes
+          });
+        }
+        showToast('Đã cập nhật bill tách món.', 'success');
+      } else {
+        g.expenses.unshift({
+          id: 'exp_' + Date.now(),
+          title, amount: res.total, paidBy, category,
+          splitMode: 'itemized', splits, itemDetails,
+          memo: stripTone(title).slice(0, 50),
+          notes, recordedAt: new Date().toISOString(), dueAt: null
+        });
+        showToast('Đã tạo khoản chi từ bill tách món.', 'success');
+      }
+      saveState(); closeModal('modal-itemized'); renderAll();
+    });
+
+    // ---------- VietQR & Enhanced Ghi chú CK ----------
+    function resolveReceiverBank(group, toId) {
+      const me = getMe(group);
+      const toMember = group.members.find((m) => m.id === toId);
+      if (toId === me.id && state.bank.accountNo) return state.bank;
+      if (toMember?.bank?.accountNo) return { ...toMember.bank, template: state.bank.template || 'compact2' };
+      return state.bank;
+    }
+
+    function openQRModal(fromId, toId, amount, memo, expenseId) {
+      const g = getGroup();
+      const me = getMe(g);
+      const resolvedFrom = fromId || me.id;
+      const resolvedTo = toId || me.id;
+      ui.qrContext = { fromId: resolvedFrom, toId: resolvedTo, expenseId };
+
+      const fromName = stripTone(getMemberName(g, resolvedFrom));
+      const toName = stripTone(getMemberName(g, resolvedTo));
+      const exp = expenseId ? g.expenses.find((x) => x.id === expenseId) : null;
+      const reason = stripTone(exp ? exp.title : (memo || '')).slice(0, 32);
+      const defaultMemo = reason
+        ? stripTone(`${fromName} tra ${reason}`).slice(0, 50)
+        : stripTone(`${fromName} tra ${toName}`).slice(0, 50);
+
+      const presets = [
+        defaultMemo,
+        reason ? stripTone(`CK ${reason}`).slice(0, 50) : '',
+        `${fromName} tra ${toName}`,
+        `${fromName} tra tien`,
+        stripTone(memo || '').slice(0, 50)
+      ].filter((v, i, a) => v && a.indexOf(v) === i);
+
+      document.getElementById('qr-from').textContent = getMemberName(g, resolvedFrom);
+      document.getElementById('qr-to').textContent = getMemberName(g, resolvedTo);
+      document.getElementById('qr-amount').value = Math.round(amount || 0).toLocaleString('vi-VN');
+      document.getElementById('qr-memo').value = defaultMemo;
+      document.getElementById('qr-memo-presets').innerHTML = presets.map((p) =>
+        `<button type="button" onclick="applyMemoPreset('${esc(p)}')" class="px-2 py-0.5 rounded-full bg-card border border-line text-[11px] font-semibold text-muted hover:text-teal hover:border-teal">${esc(p)}</button>`
+      ).join('');
+      refreshQRImage();
+      openModal('modal-qr');
+    }
+
+    function openPartialModal(fromId, toId, maxAmount, reason, memo, expenseId) {
+      const g = getGroup();
+      const me = getMe(g);
+      const resolvedFrom = fromId || me.id;
+      const resolvedTo = toId || me.id;
+      const maxAmt = Math.max(0, Math.round(Number(maxAmount) || 0));
+      const fromName = stripTone(getMemberName(g, resolvedFrom));
+      const cleanReason = stripTone(reason || memo || '').slice(0, 32);
+      const defaultMemo = cleanReason
+        ? stripTone(`${fromName} tra 1 phan ${cleanReason}`).slice(0, 50)
+        : stripTone(`${fromName} tra 1 phan`).slice(0, 50);
+
+      ui.partialContext = { fromId: resolvedFrom, toId: resolvedTo, maxAmount: maxAmt, expenseId, reason: reason || '' };
+      document.getElementById('partial-from').textContent = getMemberName(g, resolvedFrom);
+      document.getElementById('partial-to').textContent = getMemberName(g, resolvedTo);
+      document.getElementById('partial-reason').textContent = reason || memo || 'Thanh toán gộp';
+      document.getElementById('partial-max').textContent = formatVND(maxAmt);
+      document.getElementById('partial-amount').value = '';
+      document.getElementById('partial-memo').value = defaultMemo;
+      openModal('modal-partial');
+    }
+
+    function setPartialPercent(ratio) {
+      if (!ui.partialContext) return;
+      const val = Math.round(ui.partialContext.maxAmount * ratio);
+      document.getElementById('partial-amount').value = val ? val.toLocaleString('vi-VN') : '';
+    }
+
+    document.getElementById('partial-amount').addEventListener('input', (e) => formatInputNum(e.target));
+    document.getElementById('partial-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const c = ui.partialContext;
+      if (!c) return;
+      const amt = parseNum(document.getElementById('partial-amount').value);
+      if (amt <= 0) { showToast('Nhập số tiền lớn hơn 0.', 'error'); return; }
+      if (amt > c.maxAmount) { showToast(`Số tiền vượt quá số còn nợ (${formatVND(c.maxAmount)}).`, 'error'); return; }
+      const memo = stripTone(document.getElementById('partial-memo').value).slice(0, 50);
+      recordSettlement(c.fromId, c.toId, amt, memo, c.expenseId);
+      closeModal('modal-partial');
+    });
+
+    function applyMemoPreset(text) {
+      document.getElementById('qr-memo').value = stripTone(text).slice(0, 50);
+      refreshQRImage();
+    }
+
+    function refreshQRImage() {
+      const g = getGroup();
+      if (!ui.qrContext) return;
+      const bank = resolveReceiverBank(g, ui.qrContext.toId);
+      const amt = parseNum(document.getElementById('qr-amount').value);
+      const rawMemo = document.getElementById('qr-memo').value;
+      const memo = stripTone(rawMemo).slice(0, 50);
+      document.getElementById('qr-memo-count').textContent = `${rawMemo.length}/50`;
+      document.getElementById('qr-memo-preview').textContent = memo || '(trống)';
+      document.getElementById('qr-account').textContent = bank.accountNo ? `${bank.bankCode} • ${bank.accountNo}` : 'Chưa cấu hình TK';
+
+      const img = document.getElementById('qr-img');
+      const fallback = document.getElementById('qr-fallback');
+      if (!bank.accountNo) {
+        img.classList.add('hidden');
+        fallback.classList.remove('hidden');
+        document.getElementById('qr-fallback-detail').textContent = 'Vào "TK Ngân hàng" để nhập số tài khoản.';
+        return;
+      }
+      const tpl = bank.template || 'compact2';
+      const url = `https://img.vietqr.io/image/${encodeURIComponent(bank.bankCode)}-${encodeURIComponent(bank.accountNo)}-${tpl}.png?amount=${amt}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(bank.accountName || '')}`;
+      fallback.classList.add('hidden');
+      img.classList.remove('hidden');
+      img.onerror = () => {
+        img.classList.add('hidden');
+        fallback.classList.remove('hidden');
+        document.getElementById('qr-fallback-detail').textContent = `${bank.bankCode} | ${bank.accountNo} | ${bank.accountName || ''} | ${formatVND(amt)} | ${memo}`;
+      };
+      img.src = url;
+    }
+
+    function recordSettlement(fromId, toId, amount, memo, expenseId) {
+      const amt = Math.round(Number(amount) || 0);
+      if (amt <= 0) { showToast('Số tiền thanh toán phải lớn hơn 0.', 'error'); return; }
+      getGroup().settlements.unshift({ id: 'set_' + Date.now(), fromId, toId, amount: amt, memo: memo || '', expenseId: expenseId || null, recordedAt: new Date().toISOString(), undone: false, undoneAt: null });
+      saveState(); renderAll(); showToast('Đã ghi nhận thanh toán kèm timestamp.', 'success');
+    }
+
+    function toggleUndoSettlement(id) {
+      const s = getGroup().settlements.find((x) => x.id === id);
+      if (!s) return;
+      s.undone = !s.undone;
+      s.undoneAt = s.undone ? new Date().toISOString() : null;
+      saveState(); renderAll();
+    }
+
+    // ---------- Bank Settings & Backup ----------
+    document.getElementById('btn-open-bank').addEventListener('click', () => {
+      const sel = document.getElementById('bank-code');
+      sel.innerHTML = BANKS.map(([c, l]) => `<option value="${c}">${l}</option>`).join('');
+      document.getElementById('bank-my-name').value = state.myName;
+      sel.value = state.bank.bankCode || 'MB';
+      document.getElementById('bank-account-no').value = state.bank.accountNo || '';
+      document.getElementById('bank-account-name').value = state.bank.accountName || '';
+      document.getElementById('bank-template').value = state.bank.template || 'compact2';
+      openModal('modal-bank');
+    });
+
+    document.getElementById('bank-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.bank = {
+        bankCode: document.getElementById('bank-code').value,
+        accountNo: document.getElementById('bank-account-no').value.trim(),
+        accountName: stripTone(document.getElementById('bank-account-name').value).toUpperCase(),
+        template: document.getElementById('bank-template').value
+      };
+      setMyNameEverywhere(document.getElementById('bank-my-name').value);
+      closeModal('modal-bank');
+    });
+
+    document.getElementById('btn-open-backup').addEventListener('click', () => {
+      document.getElementById('backup-json-box').value = JSON.stringify(state, null, 2);
+      openModal('modal-backup');
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+      a.download = `so-no-vietqr-${Date.now()}.json`;
+      a.click();
+    });
+
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      const g = getGroup();
+      const rows = [['Timestamp', 'Loai', 'Noi dung', 'Danh muc', 'Nguoi tra', 'So tien']];
+      g.expenses.forEach((e) => rows.push([formatTimestamp(e.recordedAt), 'Khoan chi', e.title, e.category, getMemberName(g, e.paidBy), e.amount]));
+      g.settlements.filter((s) => !s.undone).forEach((s) => rows.push([formatTimestamp(s.recordedAt), 'Thanh toan', s.memo, 'Settlement', getMemberName(g, s.fromId), s.amount]));
+      const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `${stripTone(g.name).replace(/\s+/g, '-')}.csv`;
+      a.click();
+    });
+
+    function applyImportedJson(text) {
+      try {
+        state = migrateState(JSON.parse(text));
+        saveState(); closeModal('modal-backup'); renderAll(); showToast('Đã khôi phục dữ liệu thành công.', 'success');
+      } catch (err) {
+        showToast('JSON không hợp lệ: ' + err.message, 'error');
+      }
+    }
+
+    document.getElementById('btn-restore-text').addEventListener('click', () => applyImportedJson(document.getElementById('backup-json-box').value));
+    document.getElementById('input-import-json').addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => applyImportedJson(String(reader.result || ''));
+      reader.readAsText(f);
+    });
+
+    // ---------- Event Wiring ----------
+    document.getElementById('btn-save-my-name').addEventListener('click', () => setMyNameEverywhere(document.getElementById('header-my-name').value));
+    document.getElementById('header-my-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); setMyNameEverywhere(e.target.value); } });
+    document.getElementById('btn-open-itemized').addEventListener('click', () => openItemizedModal(null));
+    document.getElementById('btn-form-itemized').addEventListener('click', () => openItemizedModal(null));
+    document.getElementById('btn-open-members').addEventListener('click', openMembersModal);
+    document.getElementById('btn-new-group').addEventListener('click', () => openGroupModal(null));
+    document.getElementById('btn-cancel-edit').addEventListener('click', resetExpenseForm);
+    document.getElementById('toggle-archived').addEventListener('change', (e) => { state.showArchived = e.target.checked; saveState(); renderAll(); });
+    document.getElementById('toggle-simplify').addEventListener('change', (e) => { state.simplifyDebts = e.target.checked; saveState(); renderAll(); });
+    document.getElementById('btn-quick-repair').addEventListener('click', () => { state = migrateState(state); saveState(); renderAll(); showToast('Đã kiểm tra & chuẩn hóa dữ liệu.', 'success'); });
+
+    document.getElementById('exp-amount').addEventListener('input', (e) => { formatInputNum(e.target); renderSplitParticipants(getGroup()); });
+    document.getElementById('exp-paid-by').addEventListener('change', () => renderSplitParticipants(getGroup()));
+    document.getElementById('exp-title').addEventListener('input', (e) => { if (!ui.memoTouched) document.getElementById('exp-memo').value = stripTone(e.target.value).slice(0, 50); });
+    document.getElementById('exp-memo').addEventListener('input', () => { ui.memoTouched = true; });
+
+    document.querySelectorAll('.split-btn').forEach((btn) => btn.addEventListener('click', () => setSplitMode(btn.dataset.split)));
+    document.querySelectorAll('.feed-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        ui.feedFilter = tab.dataset.feed;
+        document.querySelectorAll('.feed-tab').forEach((t) => {
+          t.className = `feed-tab px-3 py-1.5 rounded-lg ${t.dataset.feed === ui.feedFilter ? 'bg-ink text-white' : 'text-muted hover:text-ink'}`;
+        });
+        renderActivityList(getGroup());
+      });
+    });
+
+    document.getElementById('filter-search').addEventListener('input', (e) => { ui.search = e.target.value.trim(); renderActivityList(getGroup()); });
+    document.getElementById('filter-member').addEventListener('change', (e) => { ui.memberFilter = e.target.value; renderActivityList(getGroup()); });
+    document.getElementById('filter-category').addEventListener('change', (e) => { ui.categoryFilter = e.target.value; renderActivityList(getGroup()); });
+
+    document.getElementById('item-fees').addEventListener('input', (e) => { formatInputNum(e.target); renderItemPreview(); });
+    document.getElementById('item-discount').addEventListener('input', (e) => { formatInputNum(e.target); renderItemPreview(); });
+    document.getElementById('item-paid-by').addEventListener('change', renderItemPreview);
+
+    document.getElementById('qr-amount').addEventListener('input', (e) => { formatInputNum(e.target); refreshQRImage(); });
+    document.getElementById('qr-memo').addEventListener('input', refreshQRImage);
+    document.getElementById('btn-copy-memo').addEventListener('click', () => copyText(stripTone(document.getElementById('qr-memo').value).slice(0, 50), 'Đã copy nội dung CK.'));
+    document.getElementById('btn-copy-summary').addEventListener('click', () => {
+      const g = getGroup();
+      const c = ui.qrContext;
+      if (!c) return;
+      const amt = parseNum(document.getElementById('qr-amount').value);
+      const memo = stripTone(document.getElementById('qr-memo').value).slice(0, 50);
+      copyText(`${getMemberName(g, c.fromId)} -> ${getMemberName(g, c.toId)}: ${formatVND(amt)} | ND: ${memo}`, 'Đã sao chép tóm tắt.');
+    });
+    document.getElementById('btn-copy-qr-img').addEventListener('click', async () => {
+  const img = document.getElementById('qr-img');
+  if (!img || img.classList.contains('hidden') || !img.src) {
+    showToast('Chưa có ảnh VietQR để sao chép.', 'error');
+    return;
+  }
+  try {
+    const res = await fetch(img.src, { mode: 'cors' });
+    const blob = await res.blob();
+    const pngBlob = blob.type === 'image/png' ? blob : await new Promise((resolve, reject) => {
+      const tmp = new Image();
+      tmp.crossOrigin = 'anonymous';
+      tmp.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = tmp.naturalWidth;
+        canvas.height = tmp.naturalHeight;
+        canvas.getContext('2d').drawImage(tmp, 0, 0);
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Không tạo được PNG'))), 'image/png');
+      };
+      tmp.onerror = reject;
+      tmp.src = URL.createObjectURL(blob);
+    });
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+    showToast('Đã sao chép ảnh VietQR.', 'success');
+  } catch (_) {
+    showToast('Trình duyệt chặn copy ảnh trực tiếp — hãy chuột phải/nhấn giữ ảnh để sao chép.', 'error');
+  }
+});
+    document.getElementById('btn-record-payment').addEventListener('click', () => {
+      const c = ui.qrContext;
+      if (!c) return;
+      recordSettlement(c.fromId, c.toId, parseNum(document.getElementById('qr-amount').value), stripTone(document.getElementById('qr-memo').value).slice(0, 50), c.expenseId);
+      closeModal('modal-qr');
+    });
+
+    // Live clock & boot
+    setInterval(() => { document.getElementById('clock-live').textContent = formatTimestamp(new Date().toISOString()); }, 1000);
+    loadState();
+    document.getElementById('clock-live').textContent = formatTimestamp(new Date().toISOString());
+    renderAll();
+  </script>
+</body>
+</html>
