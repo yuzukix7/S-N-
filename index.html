@@ -81,6 +81,12 @@
           <span id="header-member-count" class="px-1.5 py-0.5 rounded-full bg-cream text-xs font-bold tabular-nums">0</span>
         </button>
 
+        <button id="btn-open-cloud" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-card border border-line text-xs sm:text-sm font-semibold text-ink hover:bg-gray-50 transition">
+          <span id="cloud-dot" class="w-2 h-2 rounded-full bg-gray-300"></span>
+          <span id="cloud-btn-label">GG Sheet</span>
+        </button>
+
         <button id="btn-open-backup" type="button"
           class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-card border border-line text-xs sm:text-sm font-semibold text-ink hover:bg-gray-50 transition">
           JSON / CSV
@@ -331,6 +337,43 @@
     </div>
   </div>
 
+  <!-- Modal: Google Sheets Cloud Sync -->
+  <div id="modal-cloud" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="w-full max-w-md rounded-2xl bg-card border border-line shadow-2xl overflow-hidden fade-in">
+      <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
+        <h3 class="text-base font-extrabold">Đồng bộ Google Sheets</h3>
+        <button type="button" onclick="closeModal('modal-cloud')" class="text-muted hover:text-ink text-lg leading-none">✕</button>
+      </div>
+      <form id="cloud-form" class="p-5 space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Web App URL (Apps Script)</label>
+          <input id="cloud-url" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3 py-2 text-xs rounded-xl bg-cream border border-line focus:outline-none focus:border-teal" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-muted mb-1">Mã PIN</label>
+          <input id="cloud-pin" type="password" placeholder="Nhập mã PIN đã đặt trong Apps Script"
+            class="w-full px-3 py-2 text-sm rounded-xl bg-cream border border-line focus:outline-none focus:border-teal" />
+        </div>
+        <label class="flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer select-none pt-1">
+          <input id="cloud-autopush" type="checkbox" class="rounded border-gray-300 text-teal focus:ring-teal" />
+          <span>Tự động lưu lên Sheet mỗi khi sửa</span>
+        </label>
+        <p id="cloud-status-text" class="text-[11px] text-muted bg-cream border border-line rounded-xl px-3 py-2">
+          Chưa kết nối Google Sheets.
+        </p>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="btn-cloud-pull" type="button" class="py-2 rounded-xl bg-cream border border-line text-xs font-bold hover:border-teal hover:text-teal">Kéo từ Sheet</button>
+          <button id="btn-cloud-push" type="button" class="py-2 rounded-xl bg-tealSoft text-tealDark border border-teal/20 text-xs font-bold hover:bg-[#99F6E4]">Đẩy lên Sheet ngay</button>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeModal('modal-cloud')" class="flex-1 py-2 rounded-xl bg-cream border border-line text-sm font-semibold">Đóng</button>
+          <button type="submit" class="flex-1 py-2 rounded-xl bg-teal text-white text-sm font-bold hover:bg-tealDark">Lưu cấu hình</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: Members & Direct Inline Edit -->
   <div id="modal-members" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
     <div class="w-full max-w-xl rounded-2xl bg-card border border-line shadow-2xl overflow-hidden fade-in max-h-[90vh] flex flex-col">
@@ -545,10 +588,10 @@
         </div>
 
         <div class="grid grid-cols-3 gap-2">
-  <button id="btn-copy-qr-img" type="button" class="py-2 rounded-xl bg-cream border border-line text-xs font-bold hover:border-teal hover:text-teal">Copy ảnh QR</button>
-  <button id="btn-copy-summary" type="button" class="py-2 rounded-xl bg-cream border border-line text-xs font-bold hover:border-teal hover:text-teal">Copy tóm tắt</button>
-  <button id="btn-record-payment" type="button" class="py-2 rounded-xl bg-teal text-white text-xs font-bold hover:bg-tealDark">Ghi nhận đã trả</button>
-</div>
+          <button id="btn-copy-qr-img" type="button" class="py-2 rounded-xl bg-cream border border-line text-xs font-bold hover:border-teal hover:text-teal">Copy ảnh QR</button>
+          <button id="btn-copy-summary" type="button" class="py-2 rounded-xl bg-cream border border-line text-xs font-bold hover:border-teal hover:text-teal">Copy tóm tắt</button>
+          <button id="btn-record-payment" type="button" class="py-2 rounded-xl bg-teal text-white text-xs font-bold hover:bg-tealDark">Ghi nhận đã trả</button>
+        </div>
       </div>
     </div>
   </div>
@@ -579,6 +622,7 @@
 
   <script>
     const STORAGE_KEY = 'sono_vietqr_pro_v2';
+    const CLOUD_CFG_KEY = 'sono_vietqr_cloud_cfg_v1';
     const BANKS = [
       ['MB', 'MBBank (970422)'],
       ['VCB', 'Vietcombank (970436)'],
@@ -603,6 +647,15 @@
       simplifyDebts: true,
       groups: []
     };
+
+    let cloudCfg = {
+      url: '',
+      pin: '',
+      autoPush: true,
+      lastSyncAt: ''
+    };
+    let cloudPushTimer = null;
+    let cloudSyncing = false;
 
     let ui = {
       splitMode: 'equal',
@@ -686,6 +739,134 @@
       if (!m) return;
       m.classList.add('hidden');
       m.classList.remove('flex');
+    }
+
+    // ---------- Google Sheets Cloud Sync ----------
+    function loadCloudCfg() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || 'null');
+        if (raw && typeof raw === 'object') {
+          cloudCfg = {
+            url: typeof raw.url === 'string' ? raw.url.trim() : '',
+            pin: typeof raw.pin === 'string' ? raw.pin : '',
+            autoPush: raw.autoPush !== false,
+            lastSyncAt: typeof raw.lastSyncAt === 'string' ? raw.lastSyncAt : ''
+          };
+        }
+      } catch (_) {}
+      updateCloudUI('idle');
+    }
+
+    function saveCloudCfg() {
+      try { localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudCfg)); } catch (_) {}
+    }
+
+    function updateCloudUI(status, message) {
+      const dot = document.getElementById('cloud-dot');
+      const label = document.getElementById('cloud-btn-label');
+      const statusText = document.getElementById('cloud-status-text');
+      const configured = Boolean(cloudCfg.url && cloudCfg.pin);
+
+      if (!dot || !label || !statusText) return;
+      dot.className = 'w-2 h-2 rounded-full ' + (
+        !configured ? 'bg-gray-300' :
+        status === 'syncing' ? 'bg-amber-400 animate-pulse' :
+        status === 'error' ? 'bg-roseInk' :
+        'bg-teal'
+      );
+
+      if (!configured) {
+        label.textContent = 'GG Sheet';
+        statusText.textContent = 'Chưa kết nối Google Sheets. Nhập Web App URL và mã PIN để bật đồng bộ.';
+        return;
+      }
+
+      if (status === 'syncing') {
+        label.textContent = 'Đang lưu...';
+        statusText.textContent = message || 'Đang đồng bộ với Google Sheets...';
+      } else if (status === 'error') {
+        label.textContent = 'Lỗi Sheet';
+        statusText.textContent = message || 'Đồng bộ thất bại. Kiểm tra URL, PIN hoặc mạng.';
+      } else {
+        label.textContent = cloudCfg.autoPush ? 'Sheet (Tự lưu)' : 'GG Sheet';
+        statusText.textContent = message || (
+          cloudCfg.lastSyncAt
+            ? `Đã đồng bộ lần cuối: ${formatTimestamp(cloudCfg.lastSyncAt)}`
+            : 'Đã lưu cấu hình. Sẵn sàng đồng bộ với Google Sheets.'
+        );
+      }
+    }
+
+    function scheduleCloudPush() {
+      if (!cloudCfg.url || !cloudCfg.pin || !cloudCfg.autoPush) return;
+      clearTimeout(cloudPushTimer);
+      updateCloudUI('syncing', 'Đang chuẩn bị tự động lưu lên Sheet...');
+      cloudPushTimer = setTimeout(() => { pushToSheet(false); }, 1200);
+    }
+
+    async function pushToSheet(manual = false) {
+      if (!cloudCfg.url || !cloudCfg.pin) {
+        if (manual) showToast('Chưa cấu hình Web App URL và PIN.', 'error');
+        return;
+      }
+      if (cloudSyncing) return;
+      cloudSyncing = true;
+      updateCloudUI('syncing', 'Đang đẩy dữ liệu lên Google Sheets...');
+      try {
+        const res = await fetch(cloudCfg.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ pin: cloudCfg.pin, state })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          throw new Error(data?.error || 'Phản hồi không hợp lệ từ Sheet');
+        }
+        cloudCfg.lastSyncAt = data.updatedAt || new Date().toISOString();
+        saveCloudCfg();
+        updateCloudUI('ok', `Đã lưu lên Sheet lúc ${formatTimestamp(cloudCfg.lastSyncAt)}`);
+        if (manual) showToast('Đã đẩy dữ liệu lên Google Sheets.', 'success');
+      } catch (err) {
+        updateCloudUI('error', 'Lỗi lưu Sheet: ' + (err?.message || err));
+        if (manual) showToast('Không đẩy được lên Sheet: ' + (err?.message || err), 'error');
+      } finally {
+        cloudSyncing = false;
+      }
+    }
+
+    async function pullFromSheet() {
+      if (!cloudCfg.url || !cloudCfg.pin) {
+        showToast('Chưa cấu hình Web App URL và PIN.', 'error');
+        return;
+      }
+      if (cloudSyncing) return;
+      cloudSyncing = true;
+      updateCloudUI('syncing', 'Đang tải dữ liệu từ Google Sheets...');
+      try {
+        const sep = cloudCfg.url.includes('?') ? '&' : '?';
+        const res = await fetch(`${cloudCfg.url}${sep}pin=${encodeURIComponent(cloudCfg.pin)}`);
+        const data = await res.json();
+        if (!data || !data.ok) {
+          throw new Error(data?.error || 'Không đọc được dữ liệu từ Sheet');
+        }
+        if (data.state) {
+          state = migrateState(data.state);
+          saveState(true);
+          renderAll();
+          cloudCfg.lastSyncAt = data.updatedAt || new Date().toISOString();
+          saveCloudCfg();
+          updateCloudUI('ok', `Đã kéo từ Sheet lúc ${formatTimestamp(cloudCfg.lastSyncAt)}`);
+          showToast('Đã đồng bộ dữ liệu từ Google Sheets.', 'success');
+        } else {
+          updateCloudUI('ok', 'Sheet hiện đang trống — chưa có dữ liệu để kéo.');
+          showToast('Trên Sheet chưa có dữ liệu.', 'info');
+        }
+      } catch (err) {
+        updateCloudUI('error', 'Lỗi kéo Sheet: ' + (err?.message || err));
+        showToast('Không kéo được từ Sheet: ' + (err?.message || err), 'error');
+      } finally {
+        cloudSyncing = false;
+      }
     }
 
     // ---------- Storage & Migration ----------
@@ -792,11 +973,12 @@
     function loadState() {
       try { state = migrateState(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')); }
       catch (_) { state = createDefaultState(); }
-      saveState();
+      saveState(true);
     }
-    function saveState() {
+    function saveState(skipCloud = false) {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
       catch (e) { showToast('Không thể lưu localStorage: ' + e.message, 'error'); }
+      if (!skipCloud) scheduleCloudPush();
     }
 
     // ---------- Domain Helpers ----------
@@ -1714,6 +1896,43 @@
       closeModal('modal-bank');
     });
 
+    document.getElementById('btn-open-cloud').addEventListener('click', () => {
+      document.getElementById('cloud-url').value = cloudCfg.url || '';
+      document.getElementById('cloud-pin').value = cloudCfg.pin || '';
+      document.getElementById('cloud-autopush').checked = cloudCfg.autoPush !== false;
+      updateCloudUI('idle');
+      openModal('modal-cloud');
+    });
+
+    document.getElementById('cloud-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      cloudCfg.url = document.getElementById('cloud-url').value.trim();
+      cloudCfg.pin = document.getElementById('cloud-pin').value;
+      cloudCfg.autoPush = document.getElementById('cloud-autopush').checked;
+      saveCloudCfg();
+      updateCloudUI('idle');
+      showToast('Đã lưu cấu hình Google Sheets.', 'success');
+      if (cloudCfg.url && cloudCfg.pin && cloudCfg.autoPush) {
+        pushToSheet(false);
+      }
+    });
+
+    document.getElementById('btn-cloud-pull').addEventListener('click', () => {
+      cloudCfg.url = document.getElementById('cloud-url').value.trim();
+      cloudCfg.pin = document.getElementById('cloud-pin').value;
+      cloudCfg.autoPush = document.getElementById('cloud-autopush').checked;
+      saveCloudCfg();
+      pullFromSheet();
+    });
+
+    document.getElementById('btn-cloud-push').addEventListener('click', () => {
+      cloudCfg.url = document.getElementById('cloud-url').value.trim();
+      cloudCfg.pin = document.getElementById('cloud-pin').value;
+      cloudCfg.autoPush = document.getElementById('cloud-autopush').checked;
+      saveCloudCfg();
+      pushToSheet(true);
+    });
+
     document.getElementById('btn-open-backup').addEventListener('click', () => {
       document.getElementById('backup-json-box').value = JSON.stringify(state, null, 2);
       openModal('modal-backup');
@@ -1804,33 +2023,33 @@
       copyText(`${getMemberName(g, c.fromId)} -> ${getMemberName(g, c.toId)}: ${formatVND(amt)} | ND: ${memo}`, 'Đã sao chép tóm tắt.');
     });
     document.getElementById('btn-copy-qr-img').addEventListener('click', async () => {
-  const img = document.getElementById('qr-img');
-  if (!img || img.classList.contains('hidden') || !img.src) {
-    showToast('Chưa có ảnh VietQR để sao chép.', 'error');
-    return;
-  }
-  try {
-    const res = await fetch(img.src, { mode: 'cors' });
-    const blob = await res.blob();
-    const pngBlob = blob.type === 'image/png' ? blob : await new Promise((resolve, reject) => {
-      const tmp = new Image();
-      tmp.crossOrigin = 'anonymous';
-      tmp.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = tmp.naturalWidth;
-        canvas.height = tmp.naturalHeight;
-        canvas.getContext('2d').drawImage(tmp, 0, 0);
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Không tạo được PNG'))), 'image/png');
-      };
-      tmp.onerror = reject;
-      tmp.src = URL.createObjectURL(blob);
+      const img = document.getElementById('qr-img');
+      if (!img || img.classList.contains('hidden') || !img.src) {
+        showToast('Chưa có ảnh VietQR để sao chép.', 'error');
+        return;
+      }
+      try {
+        const res = await fetch(img.src, { mode: 'cors' });
+        const blob = await res.blob();
+        const pngBlob = blob.type === 'image/png' ? blob : await new Promise((resolve, reject) => {
+          const tmp = new Image();
+          tmp.crossOrigin = 'anonymous';
+          tmp.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = tmp.naturalWidth;
+            canvas.height = tmp.naturalHeight;
+            canvas.getContext('2d').drawImage(tmp, 0, 0);
+            canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Không tạo được PNG'))), 'image/png');
+          };
+          tmp.onerror = reject;
+          tmp.src = URL.createObjectURL(blob);
+        });
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+        showToast('Đã sao chép ảnh VietQR.', 'success');
+      } catch (_) {
+        showToast('Trình duyệt chặn copy ảnh trực tiếp — hãy chuột phải/nhấn giữ ảnh để sao chép.', 'error');
+      }
     });
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
-    showToast('Đã sao chép ảnh VietQR.', 'success');
-  } catch (_) {
-    showToast('Trình duyệt chặn copy ảnh trực tiếp — hãy chuột phải/nhấn giữ ảnh để sao chép.', 'error');
-  }
-});
     document.getElementById('btn-record-payment').addEventListener('click', () => {
       const c = ui.qrContext;
       if (!c) return;
@@ -1840,6 +2059,7 @@
 
     // Live clock & boot
     setInterval(() => { document.getElementById('clock-live').textContent = formatTimestamp(new Date().toISOString()); }, 1000);
+    loadCloudCfg();
     loadState();
     document.getElementById('clock-live').textContent = formatTimestamp(new Date().toISOString());
     renderAll();
